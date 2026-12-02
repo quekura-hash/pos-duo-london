@@ -743,7 +743,11 @@ export function lineasTicketCorte(k: DatosCorte, cfg: NegocioCfg = NEGOCIOS[k.ti
   // 3) desglose del efectivo: pesos, dólares y, si hubo dólares, el total de los dos
   const usdHubo = (k.usd?.cobros ?? 0) !== 0 || (k.efectivo_usd_esperado ?? 0) !== 0 || !!k.conteo_usd;
   const hayConteoPesos = k.conteo_alcance === 'ventas' && !!k.conteo_mxn;
-  L.push(b('DESGLOSE DE EFECTIVO'), b('Pesos:'));
+  // Con gastos, retiros, devoluciones en efectivo, depósitos, entradas o ajustes, «Pesos:» lleva el total de pesos recibidos en las ventas (ya sin el cambio entregado) y debajo cada movimiento
+  // que lo cambia, hasta llegar al esperado. Sin ninguno, el esperado ya es ese total y no se repite.
+  const netoPesos = typeof m.cobros === 'number' ? m.cobros - (m.cambio ?? 0) : pesosCobrados;
+  const haySalidas = !!(m.devoluciones || m.cancelaciones || m.retiros || m.gastos || m.depositos_recibidos || m.depositos_devueltos || m.entradas || m.ajustes);
+  L.push(b('DESGLOSE DE EFECTIVO'), haySalidas && typeof netoPesos === 'number' ? b(dos('Pesos:', formatoMXN(netoPesos), c)) : b('Pesos:'));
   if (m.devoluciones) L.push(t(dos('  Devoluciones en efectivo', `-${formatoMXN(m.devoluciones)}`, c)));
   if (m.cancelaciones) L.push(t(dos('  Cancelaciones', `-${formatoMXN(m.cancelaciones)}`, c)));
   if (m.retiros) L.push(t(dos('  Retiros', `-${formatoMXN(m.retiros)}`, c)));

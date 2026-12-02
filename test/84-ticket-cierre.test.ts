@@ -82,7 +82,7 @@ porAlmacen('Ticket de cierre de corte: 5 ventas (una con tarjeta), una devoluci�
     assert.match(ticket, /VENTAS NETAS\s+\$3,498\.00/);
     const netas = lineasTicketCorte(k, NEGOCIOS.DUO).find((l) => l.texto.includes('3,498.00') && l.grande);
     assert.ok(netas, 'el importe de VENTAS NETAS sale en doble tamaño');
-    assert.match(ticket, /DESGLOSE DE EFECTIVO\nPesos:\n +Devoluciones en efectivo +-\$450\.00\n +Esperado +\$2,599\.00\n +Contado[\s\S]*Diferencia +\+\$1\.00 SOBRANTE/);
+    assert.match(ticket, /DESGLOSE DE EFECTIVO\nPesos: +\$3,049\.00\n +Devoluciones en efectivo +-\$450\.00\n +Esperado +\$2,599\.00\n +Contado[\s\S]*Diferencia +\+\$1\.00 SOBRANTE/);
     assert.doesNotMatch(ticket, /en el cajón|con fondo/, 'el fondo y las ventas son paquetes separados: no se suman en el ticket');
     assert.match(ticket, /Firma de la cajera/);
     assert.doesNotMatch(ticket, /quien revisa/, 'solo firma la cajera');
@@ -130,9 +130,10 @@ it('TC2 el desglose de pesos solo trae esperado, contado y diferencia, con los g
   };
   const texto = renderTicketCorteTexto(k as never, NEGOCIOS.DUO);
   assert.match(texto, /\nEFECTIVO +\$1,000\.00\nTARJETA +\$3,000\.00\nCRÉDITO DE EMPLEADAS \(no es cobro\) +\$764\.00\n/);
-  assert.match(texto, /DESGLOSE DE EFECTIVO\nPesos:\n +Gastos de caja +-\$450\.00\n +Esperado +\$550\.00\n +Contado +\$550\.00\n +Diferencia +\$0\.00 SIN DIFERENCIA/);
+  assert.match(texto, /DESGLOSE DE EFECTIVO\nPesos: +\$1,000\.00\n +Gastos de caja +-\$450\.00\n +Esperado +\$550\.00\n +Contado +\$550\.00\n +Diferencia +\$0\.00 SIN DIFERENCIA/);
   assert.doesNotMatch(texto, /cobros|Cobros recibidos|Cambio entregado|Retiros|Devoluciones en efectivo/, 'sin cobros recibidos ni renglones de lo que no hubo');
   // sin gastos ni créditos no sale nada de eso
   const limpio = renderTicketCorteTexto({ ...k, ventas_a_credito_empleadas: 0, mxn: { ...k.mxn, gastos: 0 } } as never, NEGOCIOS.DUO);
   assert.doesNotMatch(limpio, /Gastos de caja|CRÉDITO DE EMPLEADAS/);
+  assert.match(limpio, /DESGLOSE DE EFECTIVO\nPesos:\n +Esperado +\$550\.00/, 'sin gastos ni otros movimientos, «Pesos:» va sin importe: el esperado ya es ese total');
 });
