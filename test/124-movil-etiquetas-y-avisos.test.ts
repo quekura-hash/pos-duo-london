@@ -66,13 +66,13 @@ describe('[iPhone] Administración › Cortes', { timeout: 120_000, skip: chromi
     await page.evaluate(() => (window as unknown as { ir: (v: string) => void }).ir('cortes'));
     await page.waitForSelector('#tabla-cortes tbody tr[data-corte]');
     const etiquetas = await page.evaluate(() => Array.from(document.querySelectorAll('#tabla-cortes tbody tr[data-corte] td')).map((td) => `${td.getAttribute('data-label')}=${td.textContent!.trim()}`));
-    assert.deepEqual(etiquetas.slice(0, 8), ['Tienda=DUO', 'Caja=1', 'Fecha=2026-10-29', 'Tickets=7', 'Ventas netas MXN=$1,200.00', 'Pesos · Fondo=$5,000.00', 'Pesos · Cobros=$1,200.00', 'Pesos · Cambio=-$30.00']);
+    assert.deepEqual(etiquetas.slice(0, 8), ['Tienda=DUO', 'Caja=1', 'Fecha=2026-10-29', 'Tickets=7', 'Ventas netas MXN=$1,200.00', 'Pesos · Fondo=$5,000.00', 'Pesos · Entradas=$0.00', 'Pesos · Devoluciones=$0.00']);
+    assert.equal(etiquetas.some((e) => /Cobros|Cambio=/.test(e)), false, 'el corte ya no muestra lo recibido ni el cambio entregado');
     assert.ok(etiquetas.includes('Pesos · Diferencia=$0.00'));
-    assert.ok(etiquetas.includes('Dólares · Cobros=US$395.00'), etiquetas.join(' | '));
     assert.ok(etiquetas.includes('Equivalente MXN de los USD (contable)=$691.25'));
     assert.ok(!etiquetas.some((e) => /PESOS \(MXN\) físicos|DÓLARES \(USD\) físicos/.test(e)), 'ninguna celda usa el título agrupado como nombre');
     const total = await page.evaluate(() => Array.from(document.querySelectorAll('#tabla-cortes tbody tr:last-child td')).slice(0, 2).map((td) => td.getAttribute('data-label')));
-    assert.deepEqual(total, ['Total · Pesos · Fondo', 'Total · Pesos · Cobros']);
+    assert.deepEqual(total, ['Total · Pesos · Fondo', 'Total · Pesos · Entradas']);
     assert.deepEqual(errores, []);
   });
 });

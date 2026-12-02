@@ -664,9 +664,8 @@ describe('[navegador real — Chromium con Playwright, UI sobre SQLite]', { time
     await page.click('#detalle-corte summary');
     await page.waitForSelector('#tabla-corte');
     const corte = async (k: string) => (await page.textContent(`#tabla-corte tr[data-campo="${k}"] td`))!.trim();
-    assert.equal(await corte('usd_recibidos'), 'US$150.00');
+    assert.equal(await page.locator('#tabla-corte tr[data-campo="usd_recibidos"], #tabla-corte tr[data-campo="cambio_mxn_con_usd"]').count(), 0, 'el corte no muestra lo recibido ni el cambio entregado');
     assert.equal(await corte('usd_equivalente_mxn_historico'), '$2,800.00', '900 a 18.00 + 1,900 a 19.00: cada operación con su tasa');
-    assert.equal(await corte('cambio_mxn_con_usd'), '$1,831.00');
     assert.equal(await corte('efectivo_esperado'), '-$1,211.00', 'pesos físicos: +120 +449 −1,780 (el fondo ya no es movimiento: el cajón queda corto porque el cambio sale de pesos, no de dólares)');
     assert.equal(await corte('efectivo_usd_esperado'), 'US$150.00');
     assert.equal(await corte('conteo_usd'), 'US$150.00');
