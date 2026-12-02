@@ -831,8 +831,9 @@ describe('[navegador real — Chromium con Playwright, UI sobre SQLite]', { time
     await a.waitForSelector('#tabla-cortes tr[data-corte="DUO-1-2026-10-01"]');
     assert.equal(await a.locator('#cortes-totalizacion-dif').count(), 0, 'sin tarjeta no hay totalización y por tanto no hay aviso de diferencia');
     const c = async (col: string) => (await a.textContent(`#tabla-cortes tr[data-corte="DUO-1-2026-10-01"] [data-col="${col}"]`))!.trim();
-    assert.deepEqual([await c('mxn-fondo'), await c('mxn-cobros'), await c('mxn-cambio'), await c('mxn-esperado'), await c('mxn-contado'), await c('mxn-diferencia')], ['$100.00', '$0.00', '$1,680.00', '-$1,580.00', '$100.00', '$1,780.00']);
-    assert.deepEqual([await c('usd-cobros'), await c('usd-esperado'), await c('usd-contado'), await c('usd-diferencia'), await c('equivalente')], ['US$100.00', 'US$100.00', 'US$100.00', 'US$0.00', '$1,800.00']);
+    assert.deepEqual([await c('mxn-fondo'), await c('mxn-esperado'), await c('mxn-contado'), await c('mxn-diferencia')], ['$100.00', '-$1,580.00', '$100.00', '$1,780.00']);
+    assert.equal(await a.locator('#tabla-cortes [data-col="mxn-cobros"], #tabla-cortes [data-col="mxn-cambio"]').count(), 0, 'el corte ya no muestra lo recibido en billetes ni el cambio entregado: eso se revisa en el historial y en el ticket de venta');
+    assert.deepEqual([await c('usd-esperado'), await c('usd-contado'), await c('usd-diferencia'), await c('equivalente')], ['US$100.00', 'US$100.00', 'US$0.00', '$1,800.00']);
     assert.match((await a.textContent('#resultado-cortes'))!, /Pesos y dólares son dinero físico distinto/);
     await a.screenshot({ path: join(CAPTURAS, '22-cortes-consolidados-por-moneda.png') });
     assert.deepEqual(errores.filter((e) => !/409/.test(e)), []);

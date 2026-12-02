@@ -720,55 +720,65 @@ export function lineasTicketCorte(k: DatosCorte, cfg: NegocioCfg = NEGOCIOS[k.ti
   if (k.tarjetas_regalo_vendidas) L.push(t(dos('Incluye tarjetas de regalo vendidas', formatoMXN(k.tarjetas_regalo_vendidas), c)));
   if (k.cobros_tarjeta_regalo) L.push(t(dos('No incluye lo pagado con tarjeta de regalo', formatoMXN(k.cobros_tarjeta_regalo), c)));
   L.push(t(doble));
-  // 2) cómo se cobró
-  L.push(b(dos('TOTAL EN EFECTIVO', pesosCobrados === undefined ? 'No disponible' : formatoMXN(pesosCobrados + usdEquivalente), c)));
-  L.push(t(dos('  Total en pesos', dato(pesosCobrados), c)));
-  L.push(t(dos('  Total en dólares', formatoUSD(k.usd_recibidos ?? 0), c)));
-  // Tipo de cambio de los dólares recibidos (el de cada operación; si cambió durante el día, una línea por tasa) y su equivalente en pesos. Sin dólares, el tipo de cambio vigente.
-  const porTasa = (Array.isArray(k.usd_por_tasa) ? k.usd_por_tasa : []) as { tasa: number; version: number; usd: number; equivalente: number }[];
-  if (porTasa.length > 1) for (const x of porTasa) L.push(t(dos(`  ${formatoUSD(x.usd)} a $${formatoTasa(x.tasa)}`, formatoMXN(x.equivalente), c)));
-  else if (porTasa.length === 1 || k.tipo_cambio) L.push(t(dos('  Tipo de cambio', `$${formatoTasa((porTasa[0]?.tasa ?? k.tipo_cambio!.tasa))} MXN/USD`, c)));
-  L.push(t(dos('  Equivalente en pesos', formatoMXN(porTasa.reduce((a, x) => a + x.equivalente, 0)), c)));
-  L.push(b(dos('TOTAL EN TARJETA', dato(k.cobros_tarjeta), c)));
-  if (k.cobros_tarjeta_regalo) L.push(t(dos('Total con tarjeta de regalo', formatoMXN(k.cobros_tarjeta_regalo), c)));
-  if (k.devoluciones_a_tarjeta) L.push(t(dos('Reembolsos a tarjeta / banco', `-${formatoMXN(k.devoluciones_a_tarjeta)}`, c)));
-  if (k.ventas_a_credito_empleadas) L.push(t(dos('Ventas a crédito de empleadas (no es cobro)', formatoMXN(k.ventas_a_credito_empleadas), c)));
+  // 2) cómo se cobró (sin título): cada forma de pago sale una sola vez; lo que no hubo no se imprime
+  L.push(b(dos('EFECTIVO', pesosCobrados === undefined ? 'No disponible' : formatoMXN(pesosCobrados + usdEquivalente), c)));
+  L.push(b(dos('TARJETA', dato(k.cobros_tarjeta), c)));
   const tb = k.totalizacion_bancaria as { capturado: number; sistema: number; diferencia: number; coincide: boolean; intentos?: number; primera_captura?: number } | undefined;
-  if (tb) L.push(b('TOTALIZACIÓN BANCARIA'), t(dos('Total de la terminal', formatoMXN(tb.capturado), c)), t(dos('Tarjeta en el sistema', formatoMXN(tb.sistema), c)), tb.coincide ? b(dos('Coincide', 'OK', c)) : b(dos('NO COINCIDIÓ', `${tb.diferencia > 0 ? '+' : '-'}${formatoMXN(Math.abs(tb.diferencia))}`, c)));
+  if (tb?.coincide) L.push(t(dos(' TERMINAL', 'coincide OK', c)));
+  else if (tb) L.push(b('TOTALIZACIÓN BANCARIA'), t(dos('Total de la terminal', formatoMXN(tb.capturado), c)), t(dos('Tarjeta en el sistema', formatoMXN(tb.sistema), c)), b(dos('NO COINCIDIÓ', `${tb.diferencia > 0 ? '+' : '-'}${formatoMXN(Math.abs(tb.diferencia))}`, c)));
   if (tb && (tb.intentos ?? 0) > 1) L.push(t(dos('Intentos de captura', String(tb.intentos), c)), t(dos('Primera captura', formatoMXN(tb.primera_captura ?? tb.capturado), c)));
-  L.push(t(regla));
-  // 3) fondo
-  L.push(b('FONDO'), t(dos('Fondo autorizado', dato(k.fondo_autorizado), c)), b(dos('Fondo confirmado', dato(k.fondo_confirmado), c)));
-  if (k.fondo_estado && k.fondo_estado !== 'completo') L.push(...envolver(`${k.fondo_estado === 'faltante' ? 'FALTANTE' : 'SOBRANTE'} de ${formatoMXN(Math.abs(k.fondo_diferencia))}: ${k.fondo_nota ?? ''}`, c).map(t));
-  else if (k.fondo_estado === 'completo') L.push(t('Fondo completo'));
-  L.push(t(doble));
-  // 4) cambios y devoluciones, y las ventas netas
-  L.push(b('CAMBIOS Y DEVOLUCIONES'), t(dos('Mercancía recibida a cambio', dato(k.mercancia_recibida_por_cambio), c)), t(dos('Diferencias cobradas en cambios', dato(k.diferencias_cobradas_en_cambios), c)), t(dos('Devoluciones con reembolso', dato(k.devoluciones_con_reembolso), c)));
+  if (k.cobros_tarjeta_regalo) L.push(b(dos('TARJETA DE REGALO', formatoMXN(k.cobros_tarjeta_regalo), c)));
+  if (k.devoluciones_a_tarjeta) L.push(t(dos('Reembolsos a tarjeta / banco', `-${formatoMXN(k.devoluciones_a_tarjeta)}`, c)));
+  if (k.ventas_a_credito_empleadas) L.push(b(dos('CRÉDITO DE EMPLEADAS (no es cobro)', formatoMXN(k.ventas_a_credito_empleadas), c)));
+  if (k.mercancia_recibida_por_cambio) L.push(b(dos('SE RECIBIÓ MERCANCÍA A CAMBIO', `-${formatoMXN(k.mercancia_recibida_por_cambio)}`, c)));
+  if (k.diferencias_cobradas_en_cambios) L.push(t(dos('Diferencias cobradas en cambios', formatoMXN(k.diferencias_cobradas_en_cambios), c)));
+  if (k.devoluciones_con_reembolso) L.push(t(dos('Devoluciones con reembolso', `-${formatoMXN(k.devoluciones_con_reembolso)}`, c)));
   if (k.tickets_cancelados) L.push(t(dos('Ventas canceladas', String(k.tickets_cancelados), c)));
-  // VENTAS NETAS ya salió arriba, en grande: no se repite aquí.
   L.push(t(doble));
-  // Depósitos en garantía: NO son ventas; se muestran aparte para que el efectivo esperado se pueda conciliar.
+  // Depósitos en garantía: NO son ventas; se muestran aparte (y solo si hubo) para que el efectivo esperado se pueda conciliar.
   const dp = k.depositos as { recibidos: number; devueltos: number; aplicados: number; fees: number; pendiente: number; pendiente_n: number } | undefined;
   if (dp && (dp.recibidos || dp.devueltos || dp.aplicados || dp.fees || dp.pendiente)) {
     L.push(b('DEPÓSITOS EN GARANTÍA (no son venta)'), t(dos('Depósitos recibidos', formatoMXN(dp.recibidos), c)), t(dos('Depósitos devueltos', formatoMXN(dp.devueltos), c)), t(dos('Aplicados a compras', formatoMXN(dp.aplicados), c)), t(dos('Fees retenidos por daños', formatoMXN(dp.fees), c)), b(dos(`Saldo pendiente (${dp.pendiente_n})`, formatoMXN(dp.pendiente), c)), t(doble));
   }
-  // 5) conciliación del efectivo
-  L.push(b('CONCILIACIÓN DEL EFECTIVO EN PESOS'), t(dos('Cobros recibidos', formatoMXN(m.cobros ?? 0), c)), t(dos('Cambio entregado', `-${formatoMXN(m.cambio ?? 0)}`, c)), t(dos('Devoluciones en efectivo', `-${formatoMXN(m.devoluciones ?? 0)}`, c)));
-  if (m.cancelaciones) L.push(t(dos('Cancelaciones', `-${formatoMXN(m.cancelaciones)}`, c)));
-  if (m.retiros) L.push(t(dos('Retiros', `-${formatoMXN(m.retiros)}`, c)));
-  if (m.gastos) L.push(t(dos('Gastos de caja', `-${formatoMXN(m.gastos)}`, c)));
-  if (m.depositos_recibidos) L.push(t(dos('Depósitos recibidos (no son venta)', formatoMXN(m.depositos_recibidos), c)));
-  if (m.depositos_devueltos) L.push(t(dos('Depósitos devueltos', `-${formatoMXN(m.depositos_devueltos)}`, c)));
-  if (m.entradas) L.push(t(dos('Entradas extraordinarias', formatoMXN(m.entradas), c)));
-  if (m.ajustes) L.push(t(dos('Ajustes de Administración', formatoMXN(m.ajustes), c)));
-  L.push(t(regla), b(dos('Efectivo de ventas esperado', dato(k.efectivo_ventas_esperado), c)));
-  if (k.conteo_alcance === 'ventas' && k.conteo_mxn) L.push(b(dos('Efectivo de ventas contado', formatoMXN(k.conteo_mxn.contado), c)), b(dos('DIFERENCIA', dif(k.diferencia_mxn), c)));
-  else L.push(t('Sin conteo de efectivo de ventas'));
-  const usdHubo = (k.usd?.cobros ?? 0) !== 0 || (k.efectivo_usd_esperado ?? 0) !== 0 || k.conteo_usd;
+  // 3) desglose del efectivo: pesos, dólares y, si hubo dólares, el total de los dos
+  const usdHubo = (k.usd?.cobros ?? 0) !== 0 || (k.efectivo_usd_esperado ?? 0) !== 0 || !!k.conteo_usd;
+  const hayConteoPesos = k.conteo_alcance === 'ventas' && !!k.conteo_mxn;
+  const netoPesos = typeof m.cobros === 'number' ? m.cobros - (m.cambio ?? 0) : pesosCobrados;
+  L.push(b('DESGLOSE DE EFECTIVO'), b(`Pesos: cobros ${dato(netoPesos)}`));
+  if (m.devoluciones) L.push(t(dos('  Devoluciones en efectivo', `-${formatoMXN(m.devoluciones)}`, c)));
+  if (m.cancelaciones) L.push(t(dos('  Cancelaciones', `-${formatoMXN(m.cancelaciones)}`, c)));
+  if (m.retiros) L.push(t(dos('  Retiros', `-${formatoMXN(m.retiros)}`, c)));
+  if (m.gastos) L.push(t(dos('  Gastos de caja', `-${formatoMXN(m.gastos)}`, c)));
+  if (m.depositos_recibidos) L.push(t(dos('  Depósitos recibidos (no son venta)', formatoMXN(m.depositos_recibidos), c)));
+  if (m.depositos_devueltos) L.push(t(dos('  Depósitos devueltos', `-${formatoMXN(m.depositos_devueltos)}`, c)));
+  if (m.entradas) L.push(t(dos('  Entradas extraordinarias', formatoMXN(m.entradas), c)));
+  if (m.ajustes) L.push(t(dos('  Ajustes de Administración', formatoMXN(m.ajustes), c)));
+  L.push(t(dos('  Esperado', dato(k.efectivo_ventas_esperado), c)));
+  if (hayConteoPesos) L.push(t(dos('  Contado', formatoMXN(k.conteo_mxn.contado), c)), b(dos('  Diferencia', dif(k.diferencia_mxn), c)));
+  else L.push(t('  Sin conteo de efectivo de ventas'));
   if (usdHubo) {
-    L.push(t(regla), b('CONCILIACIÓN DEL EFECTIVO EN DÓLARES'), t(dos('Esperado', formatoUSD(k.efectivo_usd_esperado ?? 0), c)));
-    if (k.conteo_usd) L.push(t(dos('Contado', formatoUSD(k.conteo_usd.contado), c)), b(dos('DIFERENCIA', dif(k.diferencia_usd, formatoUSD), c)));
+    L.push(b('Dólares:'), t(dos('  Esperado', formatoUSD(k.efectivo_usd_esperado ?? 0), c)));
+    if (k.conteo_usd) L.push(t(dos('  Contado', formatoUSD(k.conteo_usd.contado), c)), b(dos('  Diferencia', dif(k.diferencia_usd, formatoUSD), c)));
+    else L.push(t('  Sin conteo de dólares'));
+    // Tipo de cambio con el que se valúan los dólares (el de cada operación; si cambió durante el día, una línea por tasa; sin cobros en dólares, el vigente).
+    const porTasa = (Array.isArray(k.usd_por_tasa) ? k.usd_por_tasa : []) as { tasa: number; version: number; usd: number; equivalente: number }[];
+    if (porTasa.length > 1) for (const x of porTasa) L.push(t(dos(`  ${formatoUSD(x.usd)} a $${formatoTasa(x.tasa)}`, formatoMXN(x.equivalente), c)));
+    else if (porTasa.length === 1 || k.tipo_cambio) L.push(t(dos('  Tipo de cambio', `$${formatoTasa((porTasa[0]?.tasa ?? k.tipo_cambio!.tasa))} MXN/USD`, c)));
+    // Total en pesos de los dos: los dólares al tipo de cambio con que se cobraron (el vigente si no hubo cobros en dólares).
+    const usdRecibidos = k.usd_recibidos ?? 0;
+    const pesosPorDolar = usdRecibidos > 0 ? usdEquivalente / usdRecibidos : (k.tipo_cambio?.tasa ?? 0) / 10000;
+    const eq = (usd: number) => Math.round(usd * pesosPorDolar);
+    if (typeof k.efectivo_ventas_esperado === 'number') {
+      const esperado = k.efectivo_ventas_esperado + eq(k.efectivo_usd_esperado ?? 0);
+      L.push(b('TOTAL EFECTIVO (pesos + dólares)'), t(dos('  Esperado', formatoMXN(esperado), c)));
+      if (hayConteoPesos && k.conteo_usd) { const contado = k.conteo_mxn.contado + eq(k.conteo_usd.contado); L.push(t(dos('  Contado', formatoMXN(contado), c)), b(dos('  DIFERENCIA', dif(contado - esperado), c))); }
+    }
   }
+  // Fondo: una sola línea (autorizado solo si es distinto del confirmado)
+  const fondoTxt = typeof k.fondo_confirmado !== 'number' ? `Fondo: sin confirmar (autorizado ${dato(k.fondo_autorizado)})`
+    : `Fondo ${formatoMXN(k.fondo_confirmado)} confirmado${k.fondo_autorizado !== k.fondo_confirmado ? ` (autorizado ${dato(k.fondo_autorizado)})` : ''}${k.fondo_estado === 'completo' ? ' · completo' : ''}`;
+  L.push(...envolver(fondoTxt, c).map(t));
+  if (k.fondo_estado && k.fondo_estado !== 'completo') L.push(...envolver(`${k.fondo_estado === 'faltante' ? 'FALTANTE' : 'SOBRANTE'} de ${formatoMXN(Math.abs(k.fondo_diferencia))}: ${k.fondo_nota ?? ''}`, c).map(t));
   if (k.observaciones) L.push(t(regla), ...envolver(`Observaciones: ${k.observaciones}`, c).map(t));
   L.push(t(regla), t(''), t(''), t('_'.repeat(Math.min(c, 32))), t('Firma de la cajera'), t(regla));
   return L;

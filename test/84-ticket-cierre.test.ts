@@ -68,21 +68,21 @@ porAlmacen('Ticket de cierre de corte: 5 ventas (una con tarjeta), una devoluci�
     writeFileSync('/tmp/claude-0/ticket-cierre.txt', ticket);
     // cifras: efectivo 899+120+450+1,250 = 2,719 + 330 del cambio − 450 de la devolución = 2,599
     assert.equal(esperado, pesos(2599));
-    const iVenta = ticket.indexOf('VENTAS NETAS'), iEfectivo = ticket.indexOf('TOTAL EN EFECTIVO'), iTarjeta = ticket.indexOf('TOTAL EN TARJETA'), iFondo = ticket.indexOf('FONDO\n'), iCambios = ticket.indexOf('CAMBIOS Y DEVOLUCIONES'), iConc = ticket.indexOf('CONCILIACIÓN DEL EFECTIVO EN PESOS');
-    assert.ok(iVenta > 0 && iVenta < iEfectivo && iEfectivo < iTarjeta && iTarjeta < iFondo && iFondo < iCambios && iCambios < iConc, 'jerarquía: ventas netas (arriba, una sola vez), efectivo, tarjeta, fondo, cambios, conciliación');
+    const iVenta = ticket.indexOf('VENTAS NETAS'), iEfectivo = ticket.search(/^EFECTIVO +\$/m), iTarjeta = ticket.search(/^TARJETA +\$/m), iCambios = ticket.indexOf('SE RECIBIÓ MERCANCÍA A CAMBIO'), iConc = ticket.indexOf('DESGLOSE DE EFECTIVO'), iFondo = ticket.indexOf('Fondo $');
+    assert.ok(iVenta > 0 && iVenta < iEfectivo && iEfectivo < iTarjeta && iTarjeta < iCambios && iCambios < iConc && iConc < iFondo, 'jerarquía: ventas netas (arriba, una sola vez), efectivo, tarjeta, cambios, desglose del efectivo y fondo al final');
+    assert.doesNotMatch(ticket, /CÓMO SE COBRÓ|TOTAL EN EFECTIVO|CONCILIACIÓN|Total en pesos|Efectivo de ventas esperado/, 'sin títulos ni renglones repetidos');
     assert.equal((ticket.match(/VENTAS NETAS/g) ?? []).length, 1, 'VENTAS NETAS sale una sola vez, arriba');
     assert.doesNotMatch(ticket, /VENTA TOTAL DEL DÍA/);
     assert.match(ticket, /^ +DÚO New York\n +AV\. LIBERTAD[\s\S]*KARINA PALAFOX[\s\S]*RFC: PAVK[\s\S]*Tienda DUO - Caja 1\n +TELÉFONO 534-0607/, 'datos de la tienda como en el ticket de venta');
     assert.doesNotMatch(ticket, /\$3,948\.00/, 'ya no se muestra la venta total (ventas + devoluciones)');
-    assert.match(ticket, /TOTAL EN EFECTIVO +\$3,049\.00\n +Total en pesos +\$3,049\.00\n +Total en dólares +US\$0\.00/);
-    assert.match(ticket, /TOTAL EN TARJETA +\$899\.00/);
-    assert.match(ticket, /Fondo autorizado +\$5,000\.00\nFondo confirmado +\$5,000\.00\nFondo completo/);
-    assert.match(ticket, /Mercancía recibida a cambio +\$120\.00\nDiferencias cobradas en cambios +\$330\.00\nDevoluciones con reembolso +\$450\.00/);
+    assert.match(ticket, /\nEFECTIVO +\$3,049\.00\nTARJETA +\$899\.00\n/);
+    assert.match(ticket, /Fondo \$5,000\.00 confirmado · completo/);
+    assert.match(ticket, /SE RECIBIÓ MERCANCÍA A CAMBIO +-\$120\.00\nDiferencias cobradas en cambios +\$330\.00\nDevoluciones con reembolso +-\$450\.00/);
+    assert.doesNotMatch(ticket, /DÓLARES|Dólares/, 'sin dólares no hay bloque de dólares ni total de pesos y dólares');
     assert.match(ticket, /VENTAS NETAS\s+\$3,498\.00/);
     const netas = lineasTicketCorte(k, NEGOCIOS.DUO).find((l) => l.texto.includes('3,498.00') && l.grande);
     assert.ok(netas, 'el importe de VENTAS NETAS sale en doble tamaño');
-    assert.match(ticket, /Efectivo de ventas esperado +\$2,599\.00/);
-    assert.match(ticket, /DIFERENCIA +\+\$1\.00 SOBRANTE/);
+    assert.match(ticket, /Pesos: cobros [\s\S]*Esperado +\$2,599\.00\n +Contado[\s\S]*Diferencia +\+\$1\.00 SOBRANTE/);
     assert.doesNotMatch(ticket, /en el cajón|con fondo/, 'el fondo y las ventas son paquetes separados: no se suman en el ticket');
     assert.match(ticket, /Firma de la cajera/);
     assert.doesNotMatch(ticket, /quien revisa/, 'solo firma la cajera');
@@ -104,20 +104,19 @@ porAlmacen('Ticket de corte: tipo de cambio y equivalente en pesos de los dólar
     const caja = ctx.m.caja('DUO', 1);
     const texto = () => renderTicketCorteTexto(caja.corteEnVivo('2026-10-01') as never, NEGOCIOS.DUO).replace(/[ \t]+/g, ' ');
     // sin dólares todavía: el tipo de cambio vigente y equivalente en cero
-    assert.match(texto(), /Total en dólares US\$0\.00\n Tipo de cambio \$18\.00 MXN\/USD\n Equivalente en pesos \$0\.00/);
+    assert.doesNotMatch(texto(), /Dólares:/, 'sin movimiento de dólares no hay bloque de dólares');
     // 1.ª venta: US$50 a $18.00 = $900 (más $400 en pesos)
     const c1 = caja.abrirCarrito();
     caja.agregarLinea(c1, { item_id: ctx.items[2]!.item_id, qty: 4, precio_unit: 30000 });
     caja.cobrarEfectivoMixto(c1, { usd: 5000, pesos: 40000 });
-    assert.match(texto(), /Total en dólares US\$50\.00\n Tipo de cambio \$18\.00 MXN\/USD\n Equivalente en pesos \$900\.00/);
+    assert.match(texto(), /Dólares:\s+Esperado US\$50\.00\s+Sin conteo de dólares\s+Tipo de cambio \$18\.00 MXN\/USD\s+TOTAL EFECTIVO \(pesos \+ dólares\)\s+Esperado \$1,500\.00/);
     // la tasa cambia y entra otra venta con dólares: una línea por tasa y el equivalente suma cada una con SU tasa
     ctx.m.central.fijarTipoCambio(190000, 'admin', 1); ctx.m.pump();
     const c2 = caja.abrirCarrito();
     caja.agregarLinea(c2, { item_id: ctx.items[2]!.item_id, qty: 1, precio_unit: 30000 });
     caja.cobrarEfectivoMixto(c2, { usd: 1000, pesos: 12000 });
     const t2 = texto();
-    assert.match(t2, /Total en dólares US\$60\.00/);
-    assert.match(t2, /US\$50\.00 a \$18\.00 \$900\.00\n US\$10\.00 a \$19\.00 \$190\.00\n Equivalente en pesos \$1,090\.00/);
-    assert.doesNotMatch(t2, /\(\$/, 'el equivalente ya no va entre paréntesis en la línea del total');
+    assert.match(t2, /Dólares:\s+Esperado US\$60\.00/);
+    assert.match(t2, /US\$50\.00 a \$18\.00 \$900\.00\n US\$10\.00 a \$19\.00 \$190\.00\nTOTAL EFECTIVO/);
   });
 });
