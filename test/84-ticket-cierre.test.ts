@@ -82,7 +82,7 @@ porAlmacen('Ticket de cierre de corte: 5 ventas (una con tarjeta), una devoluci�
     assert.match(ticket, /VENTAS NETAS\s+\$3,498\.00/);
     const netas = lineasTicketCorte(k, NEGOCIOS.DUO).find((l) => l.texto.includes('3,498.00') && l.grande);
     assert.ok(netas, 'el importe de VENTAS NETAS sale en doble tamaño');
-    assert.match(ticket, /Pesos: cobros [\s\S]*Esperado +\$2,599\.00\n +Contado[\s\S]*Diferencia +\+\$1\.00 SOBRANTE/);
+    assert.match(ticket, /DESGLOSE DE EFECTIVO\nPesos:\n +Devoluciones en efectivo +-\$450\.00\n +Esperado +\$2,599\.00\n +Contado[\s\S]*Diferencia +\+\$1\.00 SOBRANTE/);
     assert.doesNotMatch(ticket, /en el cajón|con fondo/, 'el fondo y las ventas son paquetes separados: no se suman en el ticket');
     assert.match(ticket, /Firma de la cajera/);
     assert.doesNotMatch(ticket, /quien revisa/, 'solo firma la cajera');
@@ -119,4 +119,20 @@ porAlmacen('Ticket de corte: tipo de cambio y equivalente en pesos de los dólar
     assert.match(t2, /Dólares:\s+Esperado US\$60\.00/);
     assert.match(t2, /US\$50\.00 a \$18\.00 \$900\.00\n US\$10\.00 a \$19\.00 \$190\.00\nTOTAL EFECTIVO/);
   });
+});
+
+it('TC2 el desglose de pesos solo trae esperado, contado y diferencia, con los gastos (y retiros, devoluciones en efectivo…) solo si los hubo; los créditos de empleadas salen junto a las formas de cobro', () => {
+  const k = {
+    tienda: 'DUO', caja: 1, fecha: '2026-12-02', folio_inicial: 1, folio_final: 9, tickets: 9, ventas_netas: 500000, descuentos: 0,
+    cobros_efectivo: 100000, cobros_efectivo_usd: 0, cobros_tarjeta: 300000, ventas_a_credito_empleadas: 76400,
+    mxn: { cobros: 120000, cambio: 20000, gastos: 45000, devoluciones: 0, retiros: 0, entradas: 0, ajustes: 0 }, efectivo_ventas_esperado: 55000,
+    conteo_alcance: 'ventas', conteo_mxn: { contado: 55000 }, diferencia_mxn: 0, fondo_autorizado: 450000, fondo_confirmado: 450000, fondo_estado: 'completo',
+  };
+  const texto = renderTicketCorteTexto(k as never, NEGOCIOS.DUO);
+  assert.match(texto, /\nEFECTIVO +\$1,000\.00\nTARJETA +\$3,000\.00\nCRÉDITO DE EMPLEADAS \(no es cobro\) +\$764\.00\n/);
+  assert.match(texto, /DESGLOSE DE EFECTIVO\nPesos:\n +Gastos de caja +-\$450\.00\n +Esperado +\$550\.00\n +Contado +\$550\.00\n +Diferencia +\$0\.00 SIN DIFERENCIA/);
+  assert.doesNotMatch(texto, /cobros|Cobros recibidos|Cambio entregado|Retiros|Devoluciones en efectivo/, 'sin cobros recibidos ni renglones de lo que no hubo');
+  // sin gastos ni créditos no sale nada de eso
+  const limpio = renderTicketCorteTexto({ ...k, ventas_a_credito_empleadas: 0, mxn: { ...k.mxn, gastos: 0 } } as never, NEGOCIOS.DUO);
+  assert.doesNotMatch(limpio, /Gastos de caja|CRÉDITO DE EMPLEADAS/);
 });

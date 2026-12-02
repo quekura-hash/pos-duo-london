@@ -743,8 +743,7 @@ export function lineasTicketCorte(k: DatosCorte, cfg: NegocioCfg = NEGOCIOS[k.ti
   // 3) desglose del efectivo: pesos, dólares y, si hubo dólares, el total de los dos
   const usdHubo = (k.usd?.cobros ?? 0) !== 0 || (k.efectivo_usd_esperado ?? 0) !== 0 || !!k.conteo_usd;
   const hayConteoPesos = k.conteo_alcance === 'ventas' && !!k.conteo_mxn;
-  const netoPesos = typeof m.cobros === 'number' ? m.cobros - (m.cambio ?? 0) : pesosCobrados;
-  L.push(b('DESGLOSE DE EFECTIVO'), b(`Pesos: cobros ${dato(netoPesos)}`));
+  L.push(b('DESGLOSE DE EFECTIVO'), b('Pesos:'));
   if (m.devoluciones) L.push(t(dos('  Devoluciones en efectivo', `-${formatoMXN(m.devoluciones)}`, c)));
   if (m.cancelaciones) L.push(t(dos('  Cancelaciones', `-${formatoMXN(m.cancelaciones)}`, c)));
   if (m.retiros) L.push(t(dos('  Retiros', `-${formatoMXN(m.retiros)}`, c)));
