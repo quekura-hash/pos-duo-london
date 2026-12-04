@@ -180,14 +180,23 @@ export class ServicioCaja {
       puede_editar: this.caja.puedeEditarTipoCambio(this.actor.usuario),
       // Antigüedad de la última verificación contra el central y qué dice la política (advertencia / bloqueo de dólares, no de pesos).
       sin_verificar: t ? this.caja.estadoTasa() : null,
+      // Cambio de dólar que esta caja aún no ha confirmado (para que se actualice el letrero del mostrador).
+      aviso: (() => { const a = this.caja.avisoTipoCambio(); return a ? { version: a.version, anterior: formatoTasa(a.anterior), texto: formatoTasa(a.tasa), por: a.por, en: a.en } : null; })(),
     };
   }
   tipoCambio() {
     return this.vistaTipoCambio();
   }
+  /** Quien tiene la sesión confirma que se enteró del cambio del dólar: queda su nombre y la hora. */
+  tipoCambioEnterada(version: number) {
+    if (this.actor.usuario) this.caja.tipoCambioEnterada(Number(version), this.actor.usuario);
+    return this.vistaTipoCambio();
+  }
   /** Edita la tasa global (permiso por usuario y conexión con el central). Devuelve la nueva vista para actualizar la pantalla. */
   async fijarTipoCambio(tasa: number, confirmarVariacion = false) {
     this.caja.fijarTipoCambio(tasa, this.actor.usuario, false, confirmarVariacion);
+    const nueva = this.caja.tipoCambio();
+    if (nueva) this.caja.tipoCambioEnterada(nueva.version, this.actor.usuario); // quien lo cambia ya lo sabe
     try { await this.conexion.sincronizar?.(); } catch { /* el cambio ya quedó en el central; llegará a las demás cajas al sincronizar */ }
     return this.vistaTipoCambio();
   }

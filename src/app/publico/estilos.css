@@ -710,3 +710,15 @@ dialog:focus { outline: none; }
 #form-msg .msg-dest { width: auto; flex-direction: row; }
 #form-msg .msg-dest input { width: auto; margin: 0; }
 #msg-actualizar { width: auto; }
+
+dialog.aviso-dolar { max-width: 560px; width: calc(100% - 32px); text-align: center; border: 0; border-radius: 18px; padding: 32px 36px; }
+dialog.aviso-dolar::backdrop { background: rgba(15, 23, 42, .75); }
+.aviso-dolar .aviso-etiqueta { font-size: 14px; font-weight: 700; letter-spacing: .06em; color: #c2410c; }
+.aviso-dolar h1 { margin: 8px 0 4px; font-size: 28px; }
+.aviso-dolar .aviso-cambio { font-size: 44px; font-weight: 800; margin: 14px 0 4px; }
+.aviso-dolar .viejo { color: #94a3b8; text-decoration: line-through; font-size: 28px; }
+.aviso-dolar .nuevo { color: #0f766e; }
+.aviso-dolar .aviso-det { color: #475569; }
+.aviso-dolar .aviso-recuerda { margin: 18px 0; font-size: 20px; font-weight: 700; }
+.aviso-dolar #dolar-enterada { width: auto; font-size: 20px; padding: 14px 44px; margin: 0 auto; }
+.aviso-dolar .aviso-pie { margin-top: 12px; font-size: 12px; color: #64748b; }

@@ -3109,6 +3109,26 @@ async function pintarTipoCambio() {
        <small class="det tc-estado ${estado[0]}" data-tc="estado">${estado[1]}</small>${alerta}`
     : `<div class="tc-linea"><span data-tc="tasa">Dólar: <b>sin definir</b></span>${lapiz}</div><small class="det">No se pueden recibir dólares hasta fijar el tipo de cambio.</small>`;
   $('#btn-editar-tc')?.addEventListener('click', abrirEditarTc);
+  if (t.aviso && S.sesion.rol === 'cajero') avisarCambioDolar(t.aviso);
+}
+/** Ventana grande que no se cierra sin «Enterada»: recuerda actualizar el letrero del dólar en el mostrador. */
+function avisarCambioDolar(a) {
+  const d = dialogo('dlg-aviso-dolar');
+  if (d.open) return;
+  d.setAttribute('aria-labelledby', 'dolar-titulo');
+  d.className = 'aviso-dolar';
+  d.innerHTML = `<div class="aviso-etiqueta">AVISO IMPORTANTE</div>
+    <h1 id="dolar-titulo">El precio del dólar cambió</h1>
+    <div class="aviso-cambio"><span class="viejo">$${esc(a.anterior)}</span> → <span class="nuevo">$${esc(a.texto)}</span></div>
+    <div class="aviso-det">pesos por 1 dólar · Cambiado por ${esc(a.por)}, ${esc(fechaMensaje(a.en).toLowerCase())}</div>
+    <p class="aviso-recuerda">Recuerda actualizar el letrero del precio del dólar.</p>
+    <button class="btn btn-primario" type="button" id="dolar-enterada">${ico('check')}<span>Enterada</span></button>
+    <div class="aviso-pie">Queda registrado quién lo vio y a qué hora.</div>`;
+  d.addEventListener('cancel', (ev) => ev.preventDefault());
+  $('#dolar-enterada').addEventListener('click', async () => {
+    try { await api('/api/tipo-cambio/enterada', { version: a.version }); d.close(); await pintarEncabezado(); } catch { /* se reintenta al volver a pintar */ }
+  });
+  d.showModal();
 }
 function abrirEditarTc() {
   const dlg = $('#dlg-tc');

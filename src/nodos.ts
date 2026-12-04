@@ -1455,6 +1455,20 @@ export class Caja {
       this.emitir('mensaje.recibido', { mensaje_id: op.payload.mensaje_id, tienda: this.tienda, caja: this.caja }, `mensaje.recibido:${op.payload.mensaje_id}:${this.tienda}/${this.caja}`);
     }
   }
+  /** La cajera confirmó que se enteró del nuevo precio del dólar (una vez por versión y por caja: basta con una persona). */
+  tipoCambioEnterada(version: number, cajera: string): boolean {
+    const id = `tipo_cambio.enterada:${version}:${this.tienda}/${this.caja}`;
+    if (this.repo.tieneOp(id)) return false;
+    this.emitir('tipo_cambio.enterada', { version, tienda: this.tienda, caja: this.caja, cajera }, id);
+    return true;
+  }
+  /** ¿Hay un cambio de dólar que esta caja aún no ha confirmado? (el primer precio, sin anterior, no avisa) */
+  avisoTipoCambio(): { version: number; anterior: number; tasa: number; por: string; en: string } | null {
+    const t = tipoCambioVigente(this.opsDe('config.tipo_cambio'));
+    if (!t || !t.anterior) return null;
+    if (this.opsDe('tipo_cambio.enterada').some((o) => o.payload.version === t.version)) return null;
+    return { version: t.version, anterior: t.anterior.tasa, tasa: t.tasa, por: t.usuario, en: t.ocurrio_en };
+  }
   /** La cajera abrió estos mensajes: queda quién los leyó y a qué hora (una vez por mensaje y cajera). */
   marcarMensajesLeidos(ids: string[], cajera: string): number {
     let n = 0;

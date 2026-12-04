@@ -82,6 +82,7 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'POST /api/venta/revisar-efectivo': return ok(exigirCajero().revisarEfectivo({ aplicar: Number(b.aplicar ?? 0), pesos: Number(b.pesos ?? 0), usd: Number(b.usd ?? 0) }));
       case 'POST /api/venta/tasa': return ok(exigirCajero().bloquearTasa(b.cart, !!b.renovar));
       case 'GET /api/tipo-cambio': return ok({ tipo_cambio: exigirCajero().tipoCambio() });
+      case 'POST /api/tipo-cambio/enterada': return ok({ tipo_cambio: exigirCajero().tipoCambioEnterada(Number(b.version)) });
       case 'POST /api/tipo-cambio': return ok({ tipo_cambio: await exigirCajero().fijarTipoCambio(Number(b.tasa), !!b.confirmar) });
       case 'POST /api/efectivo/movimiento': return ok({ corte: exigirCajero().movimientoEfectivo(b.tipo, Number(b.monto), b.moneda ?? 'MXN', { ref: b.ref, motivo: b.motivo, clave: b.clave }) });
       case 'POST /api/efectivo/entrada': return ok({ corte: exigirCajero().entradaEfectivo({ monto: Number(b.monto), moneda: b.moneda ?? 'MXN', motivo: b.motivo, ref: b.ref, clave: b.clave, sin_supervisor: !!b.sin_supervisor }) });
