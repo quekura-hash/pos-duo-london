@@ -212,7 +212,7 @@ describe('[navegador real — Chromium con Playwright, UI sobre SQLite]', { time
     const { page, errores } = await pagina(browser, adm.url);
     await page.waitForSelector('#inv-q'); // Administración abre en Inventario
     assert.equal(await page.getAttribute('#nav button[aria-current="page"]', 'data-vista'), 'inventario');
-    assert.deepEqual(await page.$$eval('#nav button', (b) => b.map((x) => x.textContent)), ['Inventario', 'Almacén', 'Promociones', 'Tarjetas de regalo', 'Reportes', 'Historial de ventas', 'Análisis', 'Cortes', 'Personal', 'Configuración', 'Ayuda']);
+    assert.deepEqual(await page.$$eval('#nav button', (b) => b.map((x) => x.textContent)), ['Inventario', 'Almacén', 'Promociones', 'Tarjetas de regalo', 'Reportes', 'Historial de ventas', 'Análisis', 'Cortes', 'Personal', 'Mensajes', 'Configuración', 'Ayuda']);
     await page.click('#nav button[data-vista="reportes"]');
     await page.waitForSelector('#filtros');
     await page.fill('#desde', '2026-10-01');
