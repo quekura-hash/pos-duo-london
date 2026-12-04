@@ -1,5 +1,6 @@
 import { revisarReporteAnterior, idVentaHistorica } from '../ventas-historicas.ts';
 import { revisarEfectivo } from '../efectivo-inusual.ts';
+import { mensajesConEstado, mensajesDeCaja } from '../mensajes.ts';
 import { AGRUPACIONES, AGRUPACIONES_EMPLEADA, analizarPorEmpleada, analizarVentas, type Agrupar, type AgruparEmpleada } from '../analisis-ventas.ts';
 import { gastosPorCaja, retirosPorCaja, cortesPorCaja, ultimoCortePorCaja, descuentosPorCaja, dolaresPorCaja, reporteConsolidado, ventasPorCaja, ventasPorVendedora, type Filtro } from '../consultas.ts';
 import type { GastoRegistrado } from '../gastos.ts';
@@ -542,6 +543,16 @@ export class ServicioCaja {
   vips() {
     return { vips: this.caja.vipsDisponibles().map(({ id, nombre, pct, pct_reducido }) => ({ id, nombre, pct, pct_reducido })), pide_clave: this.caja.controlesConClave(), excepciones: this.caja.excepcionesVip(), yo: this.actor.usuario };
   }
+  /** Mensajes de Administración para esta tienda: los de los últimos 7 días en la ventanita, todos en el historial, y cuántos no ha leído quien tiene la sesión. */
+  mensajes() {
+    return mensajesDeCaja(this.caja.opsDe('mensaje.enviado', 'mensaje.leido'), this.caja.tienda, this.caja.caja, this.actor.usuario ?? '', this.reloj.now());
+  }
+  /** Quien tiene la sesión abrió estos mensajes (sin ids, todos los de la ventanita). Queda registrado su nombre y la hora. */
+  leerMensajes(ids?: string[]) {
+    const lista = Array.isArray(ids) && ids.length ? ids.map(String) : this.mensajes().visibles.map((m) => m.mensaje_id);
+    if (this.actor.usuario) this.caja.marcarMensajesLeidos(lista, this.actor.usuario);
+    return this.mensajes();
+  }
   asignarVip(cartId: string, d: { vip_id: string; clave?: string }) {
     this.caja.asignarVip(cartId, { vip_id: String(d.vip_id ?? ''), clave: d.clave, usuario: this.actor.usuario });
     return { carrito: this.vista(cartId) };
@@ -1059,7 +1070,7 @@ export class ServicioAdmin {
   readonly cajas: { tienda: string; caja: number }[];
   private inv?: FuenteInventario;
   private central?: { fijarTipoCambio(tasa: number, usuario: string, versionBase: number, confirmarVariacion?: boolean): import('../nodos.ts').ResultadoTipoCambio; asignarPermiso(usuario: string, permiso: string, valor: boolean, por: string): Op; guardarDepto(c: import('../departamentos.ts').CambioDepto, por: string): { ok: true; op: Op } | { ok: false; error: import('../departamentos.ts').ErrorDepto };
-    guardarDatosTienda: import('../nodos.ts').Central['guardarDatosTienda']; editarArticulo: import('../nodos.ts').Central['editarArticulo']; guardarPromocion: import('../nodos.ts').Central['guardarPromocion'];  eliminarPromocion: import('../nodos.ts').Central['eliminarPromocion']; guardarRecompensa: import('../nodos.ts').Central['guardarRecompensa']; fijarFondoCaja: import('../nodos.ts').Central['fijarFondoCaja']; fijarConfigEmpleadas: import('../nodos.ts').Central['fijarConfigEmpleadas']; guardarVip: import('../nodos.ts').Central['guardarVip']; eliminarVip: import('../nodos.ts').Central['eliminarVip']; fijarExcepcionesVip: import('../nodos.ts').Central['fijarExcepcionesVip']; guardarMetas: import('../nodos.ts').Central['guardarMetas']; fijarVigenciaTarjetas: import('../nodos.ts').Central['fijarVigenciaTarjetas']; fijarLimiteEfectivo: import('../nodos.ts').Central['fijarLimiteEfectivo']; duplicadosHistoricos: import('../nodos.ts').Central['duplicadosHistoricos']; descartarDuplicadosHistoricos: import('../nodos.ts').Central['descartarDuplicadosHistoricos']; publicarMetas: import('../nodos.ts').Central['publicarMetas']; metasNecesitanPublicar: import('../nodos.ts').Central['metasNecesitanPublicar']; fijarLimiteEmpleada: import('../nodos.ts').Central['fijarLimiteEmpleada']; registrarMovimientoEmpleada: import('../nodos.ts').Central['registrarMovimientoEmpleada']; registrarAjusteCaja: import('../nodos.ts').Central['registrarAjusteCaja']; guardarSupervisor: import('../nodos.ts').Central['guardarSupervisor']; guardarCajero: import('../nodos.ts').Central['guardarCajero']; guardarAdmin: import('../nodos.ts').Central['guardarAdmin']; guardarConfigSesion: import('../nodos.ts').Central['guardarConfigSesion']; recordarSacarAPiso: import('../nodos.ts').Central['recordarSacarAPiso']; resolverFaltante: import('../nodos.ts').Central['resolverFaltante']; contarLimbo: import('../nodos.ts').Central['contarLimbo']; reubicarLimbo: import('../nodos.ts').Central['reubicarLimbo']; fijarExistencias: import('../nodos.ts').Central['fijarExistencias']; guardarExpediente: import('../nodos.ts').Central['guardarExpediente']; eliminarCajero: import('../nodos.ts').Central['eliminarCajero']; eliminarAdmin: import('../nodos.ts').Central['eliminarAdmin']; eliminarSupervisorCaja: import('../nodos.ts').Central['eliminarSupervisorCaja']; corregirEntrada: import('../nodos.ts').Central['corregirEntrada']; altaLote: import('../nodos.ts').Central['altaLote']; importarVentasHistoricas: import('../nodos.ts').Central['importarVentasHistoricas']; entregar: import('../nodos.ts').Central['entregar'] };
+    guardarDatosTienda: import('../nodos.ts').Central['guardarDatosTienda']; editarArticulo: import('../nodos.ts').Central['editarArticulo']; guardarPromocion: import('../nodos.ts').Central['guardarPromocion'];  eliminarPromocion: import('../nodos.ts').Central['eliminarPromocion']; guardarRecompensa: import('../nodos.ts').Central['guardarRecompensa']; fijarFondoCaja: import('../nodos.ts').Central['fijarFondoCaja']; fijarConfigEmpleadas: import('../nodos.ts').Central['fijarConfigEmpleadas']; enviarMensaje: import('../nodos.ts').Central['enviarMensaje']; guardarVip: import('../nodos.ts').Central['guardarVip']; eliminarVip: import('../nodos.ts').Central['eliminarVip']; fijarExcepcionesVip: import('../nodos.ts').Central['fijarExcepcionesVip']; guardarMetas: import('../nodos.ts').Central['guardarMetas']; fijarVigenciaTarjetas: import('../nodos.ts').Central['fijarVigenciaTarjetas']; fijarLimiteEfectivo: import('../nodos.ts').Central['fijarLimiteEfectivo']; duplicadosHistoricos: import('../nodos.ts').Central['duplicadosHistoricos']; descartarDuplicadosHistoricos: import('../nodos.ts').Central['descartarDuplicadosHistoricos']; publicarMetas: import('../nodos.ts').Central['publicarMetas']; metasNecesitanPublicar: import('../nodos.ts').Central['metasNecesitanPublicar']; fijarLimiteEmpleada: import('../nodos.ts').Central['fijarLimiteEmpleada']; registrarMovimientoEmpleada: import('../nodos.ts').Central['registrarMovimientoEmpleada']; registrarAjusteCaja: import('../nodos.ts').Central['registrarAjusteCaja']; guardarSupervisor: import('../nodos.ts').Central['guardarSupervisor']; guardarCajero: import('../nodos.ts').Central['guardarCajero']; guardarAdmin: import('../nodos.ts').Central['guardarAdmin']; guardarConfigSesion: import('../nodos.ts').Central['guardarConfigSesion']; recordarSacarAPiso: import('../nodos.ts').Central['recordarSacarAPiso']; resolverFaltante: import('../nodos.ts').Central['resolverFaltante']; contarLimbo: import('../nodos.ts').Central['contarLimbo']; reubicarLimbo: import('../nodos.ts').Central['reubicarLimbo']; fijarExistencias: import('../nodos.ts').Central['fijarExistencias']; guardarExpediente: import('../nodos.ts').Central['guardarExpediente']; eliminarCajero: import('../nodos.ts').Central['eliminarCajero']; eliminarAdmin: import('../nodos.ts').Central['eliminarAdmin']; eliminarSupervisorCaja: import('../nodos.ts').Central['eliminarSupervisorCaja']; corregirEntrada: import('../nodos.ts').Central['corregirEntrada']; altaLote: import('../nodos.ts').Central['altaLote']; importarVentasHistoricas: import('../nodos.ts').Central['importarVentasHistoricas']; entregar: import('../nodos.ts').Central['entregar'] };
   constructor(o: { actor: Extract<Actor, { rol: 'admin' }>; fuente: () => Op[]; cajas: { tienda: string; caja: number }[]; inventario?: FuenteInventario; central?: ServicioAdmin['central']; reloj?: { now(): string } }) {
     this.central = o.central;
     this.actor = o.actor;
@@ -1490,6 +1501,16 @@ export class ServicioAdmin {
     if (!r.ok) throw new ErrorDominio('DATOS_INVALIDOS', r.error.mensaje);
     return this.vipAdmin();
   }
+  /** Mensajes enviados a las cajas, con qué caja los recibió y qué cajera los leyó (y cuándo). */
+  mensajesAdmin() {
+    return { mensajes: mensajesConEstado(this.fuente(), this.cajas) };
+  }
+  enviarMensaje(d: { texto?: string; tiendas?: string[] }) {
+    if (!this.central) throw new ErrorDominio('SIN_CENTRAL', 'esta sesión no tiene acceso al servicio central');
+    const r = this.central.enviarMensaje(d, this.actor.usuario);
+    if (!r.ok) throw new ErrorDominio('DATOS_INVALIDOS', r.error.mensaje);
+    return this.mensajesAdmin();
+  }
   fijarConfigEmpleadas(d: { pct?: number; pct_uniforme?: number; marcas?: string[]; departamentos?: string[] }) {
     if (!this.central) throw new ErrorDominio('SIN_CENTRAL', 'esta sesión no tiene acceso al servicio central');
     const r = this.central.fijarConfigEmpleadas({ pct: d.pct === undefined ? undefined : Number(d.pct), pct_uniforme: d.pct_uniforme === undefined ? undefined : Number(d.pct_uniforme), marcas: d.marcas, departamentos: d.departamentos }, this.actor.usuario);
@@ -1636,13 +1657,14 @@ export class ServicioAdmin {
   rol(): RolAdmin { return this.rolUsuario ?? 'supervisor'; }
   /** Pantallas de Administración que ve cada rol (el almacenista solo trabaja Inventario y Almacén; el asistente, además, las cuentas de crédito de empleadas). */
   nav(): string[] {
-    if (this.rol() === 'asistente') return ['inventario', 'almacen', 'empleadas'];
-    return this.rol() === 'almacenista' ? ['inventario', 'almacen'] : ['inventario', 'almacen', 'promociones', 'tarjetas', 'reportes', 'historial', 'analisis', 'cortes', 'empleadas', 'configuracion', 'ayuda'];
+    if (this.rol() === 'asistente') return ['inventario', 'almacen', 'empleadas', 'mensajes'];
+    return this.rol() === 'almacenista' ? ['inventario', 'almacen'] : ['inventario', 'almacen', 'promociones', 'tarjetas', 'reportes', 'historial', 'analisis', 'cortes', 'empleadas', 'mensajes', 'configuracion', 'ayuda'];
   }
   /** ¿El rol de la sesión puede llamar a esta ruta de Administración? El supervisor, todo; el almacenista, solo lo de Inventario y Almacén; el asistente, eso y las cuentas de empleadas (ver y abonar). */
   puede(metodo: string, ruta: string): boolean {
     if (this.rol() === 'supervisor') return true;
     if (this.rol() === 'asistente' && (/^GET \/api\/admin\/empleadas(\/(movimientos|nomina))?$/.test(`${metodo} ${ruta}`) || `${metodo} ${ruta}` === 'POST /api/admin/empleadas/movimiento')) return true;
+    if (this.rol() === 'asistente' && /^(GET|POST) \/api\/admin\/mensajes$/.test(`${metodo} ${ruta}`)) return true;
     return /^(GET|POST) \/api\/admin\/(almacen|limbo)(\/|$)/.test(`${metodo} ${ruta}`) || /^GET \/api\/admin\/(inventario|entregas|articulos|articulo\/historial|departamentos|tipo-cambio)$/.test(`${metodo} ${ruta}`) || `${metodo} ${ruta}` === 'POST /api/admin/articulos' || /^(GET|POST) \/api\/admin\/existencias$/.test(`${metodo} ${ruta}`);
   }
   administradores() {

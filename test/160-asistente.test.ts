@@ -91,7 +91,7 @@ function porRol() {
       await api(adm.url, '/api/logout', {});
       const s = (await api(adm.url, '/api/login', { usuario: 'Evelyn', clave: 'clave-evelyn' })).json;
       assert.deepEqual([s.autenticado, s.rol_usuario], [true, 'asistente']);
-      assert.deepEqual((await api(adm.url, '/api/sesion')).json.nav, ['inventario', 'almacen', 'empleadas']);
+      assert.deepEqual((await api(adm.url, '/api/sesion')).json.nav, ['inventario', 'almacen', 'empleadas', 'mensajes']);
       // Puede: lo de Inventario y Almacén, ver cuentas, movimientos y nómina, y abonar.
       for (const ruta of ['/api/admin/inventario', '/api/admin/almacen', '/api/admin/empleadas', `/api/admin/empleadas/movimientos?id=${rosa}`, '/api/admin/empleadas/nomina?desde=2026-10-01&hasta=2026-10-01']) assert.equal((await api(adm.url, ruta)).status, 200, ruta);
       const abono = await api(adm.url, '/api/admin/empleadas/movimiento', { empleada_id: rosa, tipo: 'abono', monto: 30000, motivo: 'Descuento de nómina', periodo: 'octubre', ref: 'ref-asistente-1' });
@@ -155,7 +155,7 @@ describe('[navegador real] Empleadas: movimientos y abono en la misma ventana de
     await api(adm.url, '/api/login', { usuario: 'Evelyn', clave: 'clave-evelyn' });
     a = await nueva(1366);
     await a.waitForSelector('#nav');
-    assert.deepEqual(await a.locator('#nav button[data-vista]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.vista)), ['inventario', 'almacen', 'empleadas']);
+    assert.deepEqual(await a.locator('#nav button[data-vista]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.vista)), ['inventario', 'almacen', 'empleadas', 'mensajes']);
     await a.click('#nav button[data-vista="empleadas"]');
     await a.waitForSelector('#tabla-empleadas tr[data-emp]');
     assert.deepEqual(await a.locator('[role="tab"]').allTextContents(), ['Cuentas de crédito', 'Nómina']);
@@ -202,7 +202,7 @@ describe('[navegador real] Administración web en el iPhone: Evelyn (asistente) 
     await page.waitForFunction(() => /Sincronizado/.test(document.querySelector('#estado-nube')?.textContent ?? ''));
     // Su navegación: Inventario, Almacén y Empleadas (nada de Reportes, Cortes ni Configuración)
     await page.click('#isla-menu');
-    assert.deepEqual(await page.locator('#menu-hoja button[data-vista]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.vista)), ['inventario', 'almacen', 'empleadas']);
+    assert.deepEqual(await page.locator('#menu-hoja button[data-vista]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.vista)), ['inventario', 'almacen', 'empleadas', 'mensajes']);
     await page.keyboard.press('Escape');
     await irASeccion(page, 'empleadas');
     await page.waitForSelector('#tabla-empleadas tr[data-emp]');

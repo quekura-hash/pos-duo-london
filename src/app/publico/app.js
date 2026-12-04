@@ -167,6 +167,7 @@ async function pintarEncabezado() {
   S.estado = e;
   pintarTipoCambio();
   pintarLimiteEfectivo().catch(() => {});
+  pintarMensajes().catch(() => {});
   pintarMetas();
   const c = e.conexion;
   const sincro = !c.hub ? ['mal', 'Sin hub'] : c.pendientes > 0 ? ['pendiente', `${c.pendientes} por sincronizar`] : ['', 'Sincronizado'];
@@ -203,7 +204,7 @@ const folioTexto = () => (S.ultimoFolio ? `Folio ${String(S.ultimoFolio).padStar
 const NAV = {
   ayuda: ['Ayuda', 'info'],
   venta: ['Venta', 'cart'], retiro: ['Retiro', 'cash'], ventas: ['Historial', 'clock'], corte: ['Cierre de caja', 'register'], extraordinarias: ['Operaciones extraordinarias', 'cash'],
-  tarjetas: ['Tarjetas de regalo', 'gift'], reportes: ['Reportes', 'chart'], cortes: ['Cortes', 'register'], empleadas: ['Personal', 'user'], dolares: ['Dólares recibidos', 'dollar'], descuentos: ['Descuentos', 'tag'], entregas: ['Entregas de almacén', 'warehouse'], inventario: ['Inventario', 'box'], departamentos: ['Departamentos', 'box'], almacen: ['Almacén', 'warehouse'], promociones: ['Promociones', 'tag'], tiendas: ['Tiendas', 'store'], configuracion: ['Configuración', 'settings'], administracion: ['Administración', 'settings'], volver_caja: ['Caja', 'caja'], tipo_cambio: ['Tipo de cambio', 'banknote'], avisos: ['Avisos', 'bell'], analisis: ['Análisis', 'trend'], historial: ['Historial de ventas', 'clock'],
+  tarjetas: ['Tarjetas de regalo', 'gift'], reportes: ['Reportes', 'chart'], cortes: ['Cortes', 'register'], empleadas: ['Personal', 'user'], mensajes: ['Mensajes', 'mail'], dolares: ['Dólares recibidos', 'dollar'], descuentos: ['Descuentos', 'tag'], entregas: ['Entregas de almacén', 'warehouse'], inventario: ['Inventario', 'box'], departamentos: ['Departamentos', 'box'], almacen: ['Almacén', 'warehouse'], promociones: ['Promociones', 'tag'], tiendas: ['Tiendas', 'store'], configuracion: ['Configuración', 'settings'], administracion: ['Administración', 'settings'], volver_caja: ['Caja', 'caja'], tipo_cambio: ['Tipo de cambio', 'banknote'], avisos: ['Avisos', 'bell'], analisis: ['Análisis', 'trend'], historial: ['Historial de ventas', 'clock'],
 };
 // ── Calculadora básica: ventana flotante y movible, no modal. Sigue abierta mientras se usa el resto del POS ──
 const calc = { abierta: false, pos: null, acc: null, op: null, entrada: '0', nuevo: true };
@@ -411,7 +412,7 @@ async function ir(v) {
   if (v === 'corte') S.cierrePaso = undefined; // el cierre guiado arranca en el primer paso pendiente
   pintarNav();
   await pintarEncabezado();
-  await ({ ayuda: vistaAyuda, folios: vistaFolios, venta: vistaVenta, retiro: vistaRetiro, corte: vistaCorte, extraordinarias: vistaExtraordinarias, ventas: vistaVentas, reportes: vistaReportes, inventario: vistaInventario, almacen: vistaAlmacen, promociones: vistaPromociones, configuracion: vistaConfiguracion, tiendas: vistaTiendas, departamentos: vistaDepartamentos, tarjetas: vistaTarjetas, devolucion: vistaDevolucion, dolares: vistaDolares, descuentos: vistaDescuentos, entregas: vistaEntregas, conteo_limbo: vistaConteoLimbo, tipo_cambio: vistaTipoCambio, cortes: vistaCortes, empleadas: vistaPersonal, avisos: vistaAvisos, analisis: vistaAnalisis, historial: vistaHistorialAdmin })[v]();
+  await ({ mensajes: vistaMensajes, ayuda: vistaAyuda, folios: vistaFolios, venta: vistaVenta, retiro: vistaRetiro, corte: vistaCorte, extraordinarias: vistaExtraordinarias, ventas: vistaVentas, reportes: vistaReportes, inventario: vistaInventario, almacen: vistaAlmacen, promociones: vistaPromociones, configuracion: vistaConfiguracion, tiendas: vistaTiendas, departamentos: vistaDepartamentos, tarjetas: vistaTarjetas, devolucion: vistaDevolucion, dolares: vistaDolares, descuentos: vistaDescuentos, entregas: vistaEntregas, conteo_limbo: vistaConteoLimbo, tipo_cambio: vistaTipoCambio, cortes: vistaCortes, empleadas: vistaPersonal, avisos: vistaAvisos, analisis: vistaAnalisis, historial: vistaHistorialAdmin })[v]();
   if (v !== 'almacen') await avisosPisoInicial();
 }
 
@@ -3019,6 +3020,74 @@ async function pintarLimiteEfectivo() {
   if (!r.alcanzado) { el.hidden = true; return; }
   el.hidden = false;
   el.innerHTML = `<b data-limite="titulo">Esta caja ya llegó al límite de efectivo</b><span data-limite="accion">Cobrar en Caja ${r.cobrar_en}</span>`;
+}
+// ── Mensajes de Administración: la ventanita de la barra lateral de la caja y la pantalla de Administración ──
+const NOM_TIENDA_MSG = { DUO: 'DÚO', LON: 'London' };
+const destinoMensaje = (tiendas) => (tiendas.length > 1 ? 'Todas las tiendas' : `Solo ${NOM_TIENDA_MSG[tiendas[0]] ?? tiendas[0]}`);
+function fechaMensaje(iso) {
+  const d = new Date(Date.parse(iso) - 7 * 3600e3), hoy = new Date(Date.now() - 7 * 3600e3);
+  const dia = d.toISOString().slice(0, 10), h = h12(d.toISOString().slice(11, 16));
+  if (dia === hoy.toISOString().slice(0, 10)) return `Hoy ${h}`;
+  if (dia === new Date(hoy.getTime() - 86400e3).toISOString().slice(0, 10)) return `Ayer ${h}`;
+  return `${dia.slice(8)}/${dia.slice(5, 7)}/${dia.slice(0, 4)} ${h}`;
+}
+async function pintarMensajes() {
+  const el = $('#msg-barra');
+  if (!el) return;
+  if (S.sesion?.rol !== 'cajero') { el.innerHTML = ''; return; }
+  const j = await api('/api/mensajes?pasivo=1');
+  S.mensajes = j;
+  const filas = j.visibles.map((m) => `<button type="button" class="msg-item${m.leido ? ' leido' : ''}" data-msg="${esc(m.mensaje_id)}"><b>${esc(fechaMensaje(m.ocurrio_en))} · ${esc(m.por)}</b><span>${esc(m.texto)}</span></button>`).join('');
+  el.className = `msgs${j.sin_leer ? ' con-nuevos' : ''}`;
+  el.innerHTML = `<div class="msg-cab"><b>${ico('mail')} Mensajes</b>${j.sin_leer ? `<span class="msg-badge" id="msg-badge" role="status" aria-label="${j.sin_leer} sin leer">${j.sin_leer}</span>` : ''}</div>${filas || '<small class="det">Sin mensajes nuevos</small>'}${j.mensajes.length ? '<button type="button" class="msg-todos" id="msg-ver-todos">Ver todos</button>' : ''}`;
+  for (const b of el.querySelectorAll('[data-msg]')) b.addEventListener('click', () => abrirMensajes());
+  $('#msg-ver-todos')?.addEventListener('click', () => abrirMensajes());
+}
+/** Abre el historial de mensajes y marca como leídos los de los últimos 7 días a nombre de quien tiene la sesión. */
+async function abrirMensajes() {
+  const antes = await api('/api/mensajes');
+  await api('/api/mensajes/leer', {});
+  const d = dialogo('dlg-mensajes');
+  d.setAttribute('aria-labelledby', 'msgs-titulo');
+  d.innerHTML = `<h2 id="msgs-titulo" style="margin-top:0">${ico('mail')} Mensajes de Administración</h2>
+    <p class="nota">Quedan registrados el equipo que los recibió y quién los leyó.</p>
+    <ul class="msg-lista" id="msg-lista">${antes.mensajes.map((m) => `<li class="${m.leido ? '' : 'nuevo'}" data-msg-hist="${esc(m.mensaje_id)}"><div class="msg-meta"><b>${esc(fechaMensaje(m.ocurrio_en))} · ${esc(m.por)}</b>${m.leido ? '' : '<span class="msg-nuevo">Nuevo</span>'}</div><p>${esc(m.texto)}</p></li>`).join('') || '<li class="nota">Todavía no hay mensajes.</li>'}</ul>
+    <div class="filas"><button class="btn btn-primario" type="button" id="msgs-cerrar">${ico('check')}<span>Entendido</span></button></div>`;
+  $('#msgs-cerrar').addEventListener('click', () => d.close());
+  d.addEventListener('close', () => { pintarMensajes().catch(() => {}); }, { once: true });
+  d.showModal();
+  pintarMensajes().catch(() => {});
+}
+async function vistaMensajes() {
+  const j = await api('/api/admin/mensajes');
+  const estado = (d) => `<li><b>${esc(NOM_TIENDA_MSG[d.tienda] ?? d.tienda)} · Caja ${d.caja}</b> · ${d.recibido_en ? `recibido ${esc(fechaMensaje(d.recibido_en))}` : '<span class="msg-pend">aún no lo recibe</span>'} · ${d.lecturas.length ? `leído por ${d.lecturas.map((l) => `<b>${esc(l.cajera)}</b> (${esc(fechaMensaje(l.en))})`).join(', ')}` : '<span class="msg-pend">sin leer</span>'}</li>`;
+  $('#vista').innerHTML = `<div class="titulo-vista">${ico('mail')}<h1>Mensajes</h1></div>
+    <section class="panel"><h2 style="margin-top:0">Nuevo mensaje para las cajas</h2>
+      <form id="form-msg" autocomplete="off">
+        <div class="campo"><label for="msg-texto">Mensaje</label><textarea id="msg-texto" class="texto" rows="3" maxlength="600" placeholder="Escriba el aviso para las cajas"></textarea><small class="nota" id="msg-contador">0 / 600</small></div>
+        <fieldset class="campo" style="border:0;padding:0;margin:0 0 8px"><legend style="font-weight:600;margin-bottom:4px">¿A qué tiendas?</legend>
+          <div class="filas" role="radiogroup" aria-label="Tiendas destino" style="flex-wrap:wrap;gap:8px">
+            <label class="btn msg-dest"><input type="radio" name="msg-dest" value="todas" checked> Todas las tiendas</label>
+            <label class="btn msg-dest"><input type="radio" name="msg-dest" value="DUO"> Solo DÚO</label>
+            <label class="btn msg-dest"><input type="radio" name="msg-dest" value="LON"> Solo London</label>
+          </div></fieldset>
+        <button class="btn btn-primario" type="submit" style="width:auto">${ico('mail')}<span>Enviar mensaje</span></button></form>
+      <div id="msg-aviso" class="mensaje" role="status" aria-live="polite"></div></section>
+    <section class="panel" style="margin-top:12px"><div class="filas" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Enviados</h2><button class="btn" type="button" id="msg-actualizar">${ico('refresh')}<span>Actualizar</span></button></div>
+      <p class="nota">Cada mensaje muestra qué caja lo recibió y qué cajera lo leyó, con la hora.</p>
+      <div id="msg-enviados">${j.mensajes.map((m) => `<article class="msg-env" data-mensaje="${esc(m.mensaje_id)}"><header><b>${esc(fechaMensaje(m.ocurrio_en))} · ${esc(m.por)}</b><span class="msg-para">${esc(destinoMensaje(m.tiendas))}</span></header><p>${esc(m.texto)}</p><ul class="msg-estado">${m.destinos.map(estado).join('')}</ul></article>`).join('') || '<p class="nota">Todavía no ha enviado mensajes.</p>'}</div></section>`;
+  const aviso = (t, tipo = 'error') => { const m = $('#msg-aviso'); m.className = `mensaje ${tipo}`; m.textContent = t; };
+  $('#msg-texto').addEventListener('input', () => { $('#msg-contador').textContent = `${$('#msg-texto').value.length} / 600`; });
+  $('#msg-actualizar').addEventListener('click', () => vistaMensajes());
+  $('#form-msg').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const dest = document.querySelector('input[name="msg-dest"]:checked').value;
+    try {
+      await api('/api/admin/mensajes', { texto: $('#msg-texto').value, tiendas: dest === 'todas' ? ['DUO', 'LON'] : [dest] });
+      await vistaMensajes();
+      const m = $('#msg-aviso'); m.className = 'mensaje ok'; m.textContent = 'Mensaje enviado. Llega a las cajas en cuanto sincronizan.';
+    } catch (e) { aviso(e.message); }
+  });
 }
 async function pintarTipoCambio() {
   const el = $('#tc-barra');

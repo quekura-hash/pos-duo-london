@@ -64,6 +64,8 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'POST /api/venta/empleada/quitar': return ok(exigirCajero().quitarEmpleada(b.cart));
       case 'GET /api/metas': return ok(exigirCajero().metas());
       case 'GET /api/limite-efectivo': return ok(exigirCajero().limiteEfectivo());
+      case 'GET /api/mensajes': return ok(exigirCajero().mensajes());
+      case 'POST /api/mensajes/leer': return ok(exigirCajero().leerMensajes(Array.isArray(b.ids) ? b.ids : undefined));
       case 'GET /api/venta/vip': return ok(exigirCajero().vips());
       case 'POST /api/venta/vip': return ok(exigirCajero().asignarVip(b.cart, { vip_id: String(b.vip_id ?? ''), clave: b.clave === undefined ? undefined : String(b.clave) }));
       case 'POST /api/venta/vip/quitar': return ok(exigirCajero().quitarVip(b.cart));
@@ -166,6 +168,8 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'POST /api/admin/historicas/descartar-duplicadas': return ok(exigirAdmin().descartarDuplicadosHistoricos({ tienda: String(b.tienda ?? ''), caja: Number(b.caja), igual_a_caja: Number(b.igual_a_caja) }));
       case 'GET /api/admin/metas': return ok(exigirAdmin().metasAdmin());
       case 'POST /api/admin/metas': return ok(exigirAdmin().guardarMetas({ tiendas: b.tiendas, verde_pct: b.verde_pct === undefined ? undefined : Number(b.verde_pct), amarillo_pct: b.amarillo_pct === undefined ? undefined : Number(b.amarillo_pct) }));
+      case 'GET /api/admin/mensajes': return ok(exigirAdmin().mensajesAdmin());
+      case 'POST /api/admin/mensajes': return ok(exigirAdmin().enviarMensaje({ texto: b.texto, tiendas: b.tiendas }));
       case 'GET /api/admin/vip': return ok(exigirAdmin().vipAdmin());
       case 'POST /api/admin/vip': return ok(exigirAdmin().guardarVip({ id: b.id, nombre: b.nombre, telefono: b.telefono, pct: b.pct === undefined ? undefined : Number(b.pct), pct_reducido: b.pct_reducido === undefined ? undefined : (b.pct_reducido === null || b.pct_reducido === '' ? null : Number(b.pct_reducido)), activo: b.activo === undefined ? undefined : !!b.activo, vigente_hasta: b.vigente_hasta }));
       case 'POST /api/admin/vip/eliminar': return ok(exigirAdmin().eliminarVip(b.id));

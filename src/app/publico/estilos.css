@@ -679,3 +679,34 @@ dialog:focus { outline: none; }
 .art-resumen .ar-fila { display: flex; gap: 10px; padding: 3px 0; }
 .art-resumen .ar-k { flex: 0 0 72px; font-weight: 600; color: var(--texto-2); }
 .art-resumen .ar-v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+
+/* Mensajes de Administración: ventanita en la barra lateral de la caja, historial y pantalla de Administración. */
+.msgs { margin: 8px 10px; padding: 8px 10px; border: 1.5px solid #2dd4bf; border-radius: 12px; background: rgba(45, 212, 191, .10); font-size: 12.5px; line-height: 1.3; color: inherit; }
+.msgs:empty { display: none; }
+.msgs .msg-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.msgs .msg-cab b { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.msgs .msg-badge { background: #f97316; color: #fff; border-radius: 999px; padding: 0 7px; font-weight: 700; }
+.msgs .msg-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, .18); padding: 5px 0; color: inherit; font: inherit; cursor: pointer; }
+.msgs .msg-item b { display: block; }
+.msgs .msg-item span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.msgs .msg-item.leido { opacity: .7; }
+.msgs .msg-todos { display: block; margin: 2px 0 0 auto; background: none; border: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; padding: 2px 0 0; }
+.msg-lista { list-style: none; margin: 0 0 10px; padding: 0; max-height: 55vh; overflow: auto; }
+.msg-lista li { border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; margin: 0 0 6px; }
+.msg-lista li.nuevo { border-color: #f97316; background: rgba(249, 115, 22, .08); }
+.msg-lista .msg-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.msg-lista p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-nuevo { background: #f97316; color: #fff; border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 700; }
+.msg-env { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
+.msg-env header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.msg-env .msg-para { color: var(--texto-2); }
+.msg-env p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-estado { list-style: none; margin: 0; padding: 6px 0 0; border-top: 1px solid var(--borde); font-size: 13px; }
+.msg-estado li { padding: 2px 0; }
+.msg-pend { color: var(--naranja, #c2410c); font-weight: 600; }
+.msg-dest { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+#form-msg textarea { width: 100%; min-height: 84px; font: inherit; box-sizing: border-box; }
+#form-msg .msg-dest { width: auto; flex-direction: row; }
+#form-msg .msg-dest input { width: auto; margin: 0; }
+#msg-actualizar { width: auto; }

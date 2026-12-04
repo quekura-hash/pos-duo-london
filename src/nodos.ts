@@ -116,7 +116,7 @@ export const CAJA_DE_CREDITOS = 2;
 export interface DatosVentaTarjeta { codigo: string; monto: number; recibido?: number; cajero?: string; ref?: string; pago?: 'efectivo' | 'tarjeta'; autorizacion?: string; marca?: string; ultimos4?: string }
 const BROADCAST_TIENDA = new Set(['cajero.ubicacion', 'alm.recibida', 'inv.movement', 'inv.conteo', 'inv.verificacion_pendiente', 'doc.perdida_posible', 'item.created', 'item.item_no_assigned', 'giftcard.emitida', 'giftcard.recarga', 'giftcard.uso', 'giftcard.reintegro', 'deposito.recibido', 'deposito.devuelto', 'deposito.fee', 'deposito.aplicado', 'deposito.reintegrado']);
 // Lo que el central baja a hubs y cajas (catálogo y resoluciones administrativas).
-const CATALOGO = new Set(['venta.corregida', 'cajero.ubicacion', 'item.created', 'item.item_no_assigned', 'item.codigo_corregido', 'doc.perdida_resuelta', 'giftcard.emitida', 'giftcard.recarga', 'giftcard.uso', 'giftcard.reintegro', 'config.tipo_cambio', 'permiso.asignado', 'depto.alta', 'depto.editado', 'alm.entrega', 'alm.faltante', 'promo.guardada', 'recompensa.guardada', 'supervisor.guardado', 'cajero.guardado', 'config.sesion', 'config.negocio', 'item.editado', 'caja.fondo_autorizado', 'cash.ajuste_admin', 'empleadas.config', 'empleada.credito', 'empleada.movimiento', 'venta.consulta', 'folio.continuacion', 'vip.guardado', 'vip.excepciones', 'metas.config', 'giftcard.config', 'caja.limite_efectivo']);
+const CATALOGO = new Set(['mensaje.enviado', 'venta.corregida', 'cajero.ubicacion', 'item.created', 'item.item_no_assigned', 'item.codigo_corregido', 'doc.perdida_resuelta', 'giftcard.emitida', 'giftcard.recarga', 'giftcard.uso', 'giftcard.reintegro', 'config.tipo_cambio', 'permiso.asignado', 'depto.alta', 'depto.editado', 'alm.entrega', 'alm.faltante', 'promo.guardada', 'recompensa.guardada', 'supervisor.guardado', 'cajero.guardado', 'config.sesion', 'config.negocio', 'item.editado', 'caja.fondo_autorizado', 'cash.ajuste_admin', 'empleadas.config', 'empleada.credito', 'empleada.movimiento', 'venta.consulta', 'folio.continuacion', 'vip.guardado', 'vip.excepciones', 'metas.config', 'giftcard.config', 'caja.limite_efectivo']);
 /** Días de ventas del POS anterior que las cajas conservan para consulta. */
 export const DIAS_CONSULTA_HISTORICA = 60;
 /** Fondo fijo de cada caja mientras Administración no asigne otro (centavos). */
@@ -520,6 +520,16 @@ export class Central {
     if (!v) return { ok: false, error: { codigo: 'NO_EXISTE', mensaje: 'el cliente VIP no existe' } };
     this.emitirAdmin('vip.guardado', { id, nombre: v.nombre, telefono: v.telefono, pct: v.pct, ...(v.pct_reducido !== null ? { pct_reducido: v.pct_reducido } : {}), activo: false, vigente_hasta: v.vigente_hasta, eliminado: true, por });
     return { ok: true };
+  }
+  /** Mensaje de Administración a las cajas de una o varias tiendas (solo informativo). Cada caja anota que lo recibió y quién lo leyó. */
+  enviarMensaje(d: { texto?: string; tiendas?: string[] }, por: string): { ok: true; mensaje_id: string } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
+    const texto = String(d.texto ?? '').trim();
+    if (texto.length < 2 || texto.length > 600) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'el mensaje lleva de 2 a 600 caracteres' } };
+    const tiendas = [...new Set((Array.isArray(d.tiendas) ? d.tiendas : []).map(String))].filter((t) => t === 'DUO' || t === 'LON');
+    if (!tiendas.length) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'elija a qué tienda o tiendas va el mensaje' } };
+    const mensaje_id = `msg-${uuid().slice(0, 12)}`;
+    this.emitirAdmin('mensaje.enviado', { mensaje_id, texto, tiendas, por }, `mensaje.enviado:${mensaje_id}`);
+    return { ok: true, mensaje_id };
   }
   /** Lo que NO lleva descuento VIP: marcas y departamentos (basta con que el nombre del artículo contenga el texto). Aplica a todos los clientes VIP. */
   fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[]; reducido_palabras?: string[]; reducido_marcas?: string[] }, por: string): { ok: true; excepciones: ExcepcionesVip } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
@@ -1440,6 +1450,23 @@ export class Caja {
   recibir(op: Op, _desde: string): void {
     if (this.repo.tieneOp(op.op_id)) return;
     this.repo.appendOp(op);
+    // Un mensaje para su tienda: la caja deja anotado que ya lo recibió (una sola vez), aunque nadie lo haya abierto todavía.
+    if (op.tipo === 'mensaje.enviado' && Array.isArray(op.payload.tiendas) && op.payload.tiendas.includes(this.tienda)) {
+      this.emitir('mensaje.recibido', { mensaje_id: op.payload.mensaje_id, tienda: this.tienda, caja: this.caja }, `mensaje.recibido:${op.payload.mensaje_id}:${this.tienda}/${this.caja}`);
+    }
+  }
+  /** La cajera abrió estos mensajes: queda quién los leyó y a qué hora (una vez por mensaje y cajera). */
+  marcarMensajesLeidos(ids: string[], cajera: string): number {
+    let n = 0;
+    const clave = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    for (const id of ids) {
+      if (!this.opsDe('mensaje.enviado').some((o) => o.payload.mensaje_id === id && (o.payload.tiendas ?? []).includes(this.tienda))) continue;
+      const opId = `mensaje.leido:${id}:${this.tienda}/${this.caja}:${clave(cajera)}`;
+      if (this.repo.tieneOp(opId)) continue;
+      this.emitir('mensaje.leido', { mensaje_id: id, tienda: this.tienda, caja: this.caja, cajera }, opId);
+      n++;
+    }
+    return n;
   }
 
   // ── catálogo y altas (incluye alta sin internet) ──
