@@ -211,7 +211,19 @@ export interface ConfigEmpleada { pct: number; pct_uniforme: number; marcas?: st
 /** Id del «descuento VIP» entre las candidatas: compite con las promociones, cupones y el de empleada (aplica el que más le convenga, no se combinan). */
 export const ID_DESCUENTO_VIP = 'descuento-vip';
 /** Cliente VIP de la venta: su porcentaje y lo que queda fuera (marcas y departamentos cuyo nombre contenga el texto). */
-export interface ConfigVip { id: string; nombre: string; pct: number; marcas: string[]; departamentos: string[] }
+export interface ConfigVip { id: string; nombre: string; pct: number; marcas: string[]; departamentos: string[]; pct_reducido?: number | null; reducido?: { palabras: string[]; marcas: string[] } }
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * ¿Es un bolso o accesorio (o una marca de la lista) que lleva el porcentaje reducido del cliente? Las palabras se buscan en la descripción al INICIO de una palabra,
+ * sin importar mayúsculas ni acentos («arete» cubre «ARETES»; «collar» no cubre «escollar»); las marcas (p. ej. LEE) deben ser la palabra completa.
+ */
+export function esReducidoVip(l: { descripcion?: string; marca?: string }, r: { palabras: string[]; marcas: string[] }): boolean {
+  const desc = sinAcentos(l.descripcion ?? ''), marca = sinAcentos(l.marca ?? '');
+  const inicio = (texto: string, p: string) => new RegExp(`(^|[^a-z0-9])${escapeRe(p)}`).test(texto);
+  const entera = (texto: string, p: string) => new RegExp(`(^|[^a-z0-9])${escapeRe(p)}([^a-z0-9]|$)`).test(texto);
+  return r.palabras.some((p) => sinAcentos(p).trim() && inicio(desc, sinAcentos(p).trim()))
+    || r.marcas.some((m) => sinAcentos(m).trim() && (entera(marca, sinAcentos(m).trim()) || entera(desc, sinAcentos(m).trim())));
+}
 /** ¿El artículo queda fuera del descuento VIP por su marca o su departamento? */
 export function excluidoDelVip(l: { marca?: string; departamento?: string }, v: { marcas: string[]; departamentos: string[] }): boolean {
   const marca = sinAcentos(l.marca ?? ''), depto = sinAcentos(l.departamento ?? '');
@@ -242,12 +254,15 @@ export function calcularDescuentos(lineas: Linea[], promos: Promocion[], codigoC
   // cliente VIP: su porcentaje (fijado por Administración) sobre toda la mercancía salvo las excepciones; compite como las demás
   if (vip) {
     const por: Reparto = new Map();
+    // Con porcentaje reducido (p. ej. Liz y Margarita: 25 % en ropa y 15 % en bolsos, accesorios y LEE), esos artículos llevan el reducido; lo demás, el porcentaje de siempre.
+    const reducido = vip.pct_reducido != null && vip.pct_reducido !== vip.pct && vip.reducido ? vip.reducido : null;
     for (const l of merc) {
       if (excluidoDelVip(l, vip)) continue;
-      const m = Math.min(aPesosEnteros((restante(l) * vip.pct) / 100), restante(l));
+      const pct = reducido && esReducidoVip(l, reducido) ? vip.pct_reducido! : vip.pct;
+      const m = Math.min(aPesosEnteros((restante(l) * pct) / 100), restante(l));
       if (m > 0) por.set(l, m);
     }
-    if (total(por) > 0) candidatas.push({ p: { id: ID_DESCUENTO_VIP, tipo: 'cupon', nombre: `Descuento VIP ${vip.pct}%: ${vip.nombre}`, activa: true, inicio: null, fin: null, canje: true }, por, total: total(por) });
+    if (total(por) > 0) candidatas.push({ p: { id: ID_DESCUENTO_VIP, tipo: 'cupon', nombre: `Descuento VIP ${vip.pct}%${reducido ? ` (${vip.pct_reducido}% en bolsos y accesorios)` : ''}: ${vip.nombre}`, activa: true, inicio: null, fin: null, canje: true }, por, total: total(por) });
   }
   // cupón capturado: se revisa y compite con las promociones
   let cupon: ResultadoDescuentos['cupon'] = null;

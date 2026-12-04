@@ -3431,7 +3431,7 @@ function pintarPromos() {
   else if (c.cupon) li.push(`<li class="aviso-promo" data-cupon-aviso="${esc(c.cupon.codigo)}"><span>Cupón ${esc(c.cupon.codigo)}: ${esc(c.cupon.motivo ?? 'no aplica')}</span></li>`);
   if (c.vip) {
     const mv = c.lineas.reduce((a, l) => a + (l.descuento_detalle ?? []).filter((x) => x.tipo === 'vip').reduce((b, x) => b + x.monto, 0), 0);
-    li.push(`<li data-vip-venta="${esc(c.vip.id)}"><span>Cliente VIP: ${esc(c.vip.nombre)} ${c.vip.pct}% <button class="btn btn-icono" id="btn-quitar-vip" type="button" title="Quitar cliente VIP" aria-label="Quitar cliente VIP">${ico('x')}</button>${mv ? '' : '<br><small>La promoción de la venta da más descuento: se aplica esa.</small>'}</span><b>${mv ? `-${mxn(mv)}` : '—'}</b></li>`);
+    li.push(`<li data-vip-venta="${esc(c.vip.id)}"><span>Cliente VIP: ${esc(c.vip.nombre)} ${pctVip(c.vip)} <button class="btn btn-icono" id="btn-quitar-vip" type="button" title="Quitar cliente VIP" aria-label="Quitar cliente VIP">${ico('x')}</button>${mv ? '' : '<br><small>La promoción de la venta da más descuento: se aplica esa.</small>'}</span><b>${mv ? `-${mxn(mv)}` : '—'}</b></li>`);
   }
   const manual = {};
   for (const l of c.lineas) for (const d of l.descuento_detalle ?? []) if (d.tipo === 'manual') manual[d.nombre] = (manual[d.nombre] ?? 0) + d.monto;
@@ -3464,10 +3464,10 @@ async function abrirVip() {
   const pintar = () => {
     const q = norm($('#vip-buscar').value.trim());
     const lista = j.vips.filter((v) => !q || norm(v.nombre).includes(q));
-    $('#vip-lista').innerHTML = lista.length ? lista.map((v) => `<button type="button" role="option" class="btn" data-vip="${esc(v.id)}" aria-selected="${elegido?.id === v.id}" style="display:flex;justify-content:space-between;width:100%;border:0;border-radius:0;${elegido?.id === v.id ? 'background:var(--acento-suave);font-weight:700' : ''}"><span>${esc(v.nombre)}</span><b>${v.pct}%</b></button>`).join('') : '<p class="nota" style="padding:8px">Sin coincidencias.</p>';
+    $('#vip-lista').innerHTML = lista.length ? lista.map((v) => `<button type="button" role="option" class="btn" data-vip="${esc(v.id)}" aria-selected="${elegido?.id === v.id}" style="display:flex;justify-content:space-between;width:100%;border:0;border-radius:0;${elegido?.id === v.id ? 'background:var(--acento-suave);font-weight:700' : ''}"><span>${esc(v.nombre)}</span><b>${pctVip(v)}</b></button>`).join('') : '<p class="nota" style="padding:8px">Sin coincidencias.</p>';
     for (const b of $('#vip-lista').querySelectorAll('[data-vip]')) b.addEventListener('click', () => {
       elegido = j.vips.find((v) => v.id === b.dataset.vip);
-      $('#vip-sel').textContent = `Elegido: ${elegido.nombre} · ${elegido.pct}%`;
+      $('#vip-sel').textContent = `Elegido: ${elegido.nombre} · ${pctVip(elegido)}`;
       $('#vip-aplicar').disabled = false; pintar();
       ($('#vip-clave') ?? $('#vip-aplicar')).focus();
     });
@@ -3484,7 +3484,7 @@ async function abrirVip() {
       const r = await api('/api/venta/vip', { cart: S.cart, vip_id: elegido.id, ...(j.pide_clave ? { clave: $('#vip-clave').value } : {}) });
       S.carrito = r.carrito; d.close(); pintarCarrito();
       const aplicado = r.carrito.lineas.some((l) => (l.descuento_detalle ?? []).some((x) => x.tipo === 'vip'));
-      msg(aplicado ? `Descuento VIP aplicado: ${elegido.nombre} ${elegido.pct}%.` : `Cliente VIP ${elegido.nombre}: la promoción de la venta da más descuento, así que se queda esa.`, aplicado ? 'ok' : 'aviso');
+      msg(aplicado ? `Descuento VIP aplicado: ${elegido.nombre} ${pctVip(elegido)}.` : `Cliente VIP ${elegido.nombre}: la promoción de la venta da más descuento, así que se queda esa.`, aplicado ? 'ok' : 'aviso');
     } catch (e) { m.className = 'mensaje error'; m.textContent = e.message; const c = $('#vip-clave'); if (c) c.value = ''; }
   });
   d.showModal();
@@ -4743,20 +4743,23 @@ async function vistaMetas() {
   pintar();
 }
 // ── Clientes VIP (Administración): descuento especial por cliente y excepciones por marca o departamento ──
+/** «25%» o, si el cliente tiene otro porcentaje en bolsos y accesorios, «25% (15% en bolsos y accesorios)». */
+function pctVip(v) { return v.pct_reducido != null && v.pct_reducido !== v.pct ? `${v.pct}% (${v.pct_reducido}% en bolsos y accesorios)` : `${v.pct}%`; }
 async function vistaVip() {
   let j = await api('/api/admin/vip');
   const cuerpo = $('#config-cuerpo');
   const pintar = () => {
-    const filas = j.clientes.map((v) => `<tr data-vip="${esc(v.id)}"><td><b>${esc(v.nombre)}</b></td><td>${esc(v.telefono) || '<span class="nota">—</span>'}</td><td class="num"><b>${v.pct}%</b></td><td>${esc(v.vigente_hasta ?? 'sin límite')}</td><td>${v.activo ? '<b style="color:var(--ok,#1f7a4d)">Activo</b>' : 'Inactivo'}</td>
+    const filas = j.clientes.map((v) => `<tr data-vip="${esc(v.id)}"><td><b>${esc(v.nombre)}</b></td><td>${esc(v.telefono) || '<span class="nota">—</span>'}</td><td class="num"><b>${v.pct}%</b></td><td class="num">${v.pct_reducido != null ? `<b>${v.pct_reducido}%</b>` : '<span class="nota">—</span>'}</td><td>${esc(v.vigente_hasta ?? 'sin límite')}</td><td>${v.activo ? '<b style="color:var(--ok,#1f7a4d)">Activo</b>' : 'Inactivo'}</td>
       <td class="filas" style="flex-wrap:nowrap"><button class="btn v-editar" type="button">${ico('pencil')}<span>Editar</span></button><button class="btn v-activo" type="button">${v.activo ? 'Desactivar' : 'Activar'}</button><button class="btn btn-peligro v-eliminar" type="button" aria-label="Eliminar a ${esc(v.nombre)}">${ico('trash')}</button></td></tr>`).join('');
     cuerpo.innerHTML = `<section class="panel"><h2 style="margin-top:0">Clientes VIP</h2>
       <p class="nota">Cada cliente lleva su porcentaje de descuento, que usted fija. En la caja se elige con la clave de quien cobra, <b>no se combina con promociones</b> (aplica el que más le convenga) y deja de funcionar en cuanto lo desactiva o vence. Vale en las dos tiendas.</p>
-      <div class="tabla-cont"><table id="tabla-vip"><thead><tr><th>Nombre completo</th><th>Teléfono</th><th class="num">Descuento</th><th>Vigente hasta</th><th>Estado</th><th></th></tr></thead><tbody>${filas || '<tr><td colspan="6" class="nota">Todavía no hay clientes VIP.</td></tr>'}</tbody></table></div>
+      <div class="tabla-cont"><table id="tabla-vip"><thead><tr><th>Nombre completo</th><th>Teléfono</th><th class="num">Descuento</th><th class="num">En bolsos y accesorios</th><th>Vigente hasta</th><th>Estado</th><th></th></tr></thead><tbody>${filas || '<tr><td colspan="7" class="nota">Todavía no hay clientes VIP.</td></tr>'}</tbody></table></div>
       <form id="form-vip-alta" autocomplete="off" style="margin-top:12px"><h3 id="vip-form-titulo" style="margin:0 0 6px">Nuevo cliente VIP</h3>
         <div class="filas" style="align-items:flex-end;flex-wrap:wrap;gap:8px">
           <div class="campo" style="flex:2;min-width:220px"><label for="vipa-nombre">Nombre completo</label><input id="vipa-nombre" class="texto" maxlength="80" placeholder="Nombre y apellidos"></div>
           <div class="campo" style="flex:1;min-width:150px"><label for="vipa-tel">Teléfono</label><input id="vipa-tel" class="texto" inputmode="tel" maxlength="20" placeholder="686 123 4567"></div>
           <div class="campo" style="width:110px"><label for="vipa-pct">Descuento %</label><input id="vipa-pct" class="texto" inputmode="numeric" maxlength="3" placeholder="15"></div>
+          <div class="campo" style="width:170px"><label for="vipa-red">% en bolsos y accesorios (opcional)</label><input id="vipa-red" class="texto" inputmode="numeric" maxlength="3" placeholder="vacío = el mismo"></div>
           <div class="campo" style="width:170px"><label for="vipa-hasta">Vigente hasta (opcional)</label><input id="vipa-hasta" type="date" class="texto"></div>
           <button class="btn btn-primario" type="submit" id="vipa-guardar" style="width:auto">${ico('check')}<span>Guardar</span></button><button class="btn" type="button" id="vipa-cancelar" hidden>Cancelar edición</button>
         </div></form>
@@ -4767,15 +4770,19 @@ async function vistaVip() {
         <div class="campo"><label for="vipx-marcas">Marcas (una por renglón)</label><textarea id="vipx-marcas" rows="4" class="texto" placeholder="Victoria's Secret">${esc((j.excepciones.marcas ?? []).join('\n'))}</textarea></div>
         <div class="campo"><label for="vipx-deptos">Departamentos (uno por renglón)</label><textarea id="vipx-deptos" rows="4" class="texto" placeholder="Accesorios de noche">${esc((j.excepciones.departamentos ?? []).join('\n'))}</textarea>
           ${j.departamentos.length ? `<small class="nota">Departamentos que existen: ${esc(j.departamentos.join(', '))}</small>` : ''}</div>
+        <h3 style="margin:12px 0 4px">Bolsos y accesorios (porcentaje reducido)</h3>
+        <p class="nota">Los clientes que tengan un «% en bolsos y accesorios» lo reciben en estos artículos en lugar de su porcentaje general. Una palabra cuenta si la <b>descripción</b> del artículo tiene una palabra que <b>empiece</b> con ella («arete» cubre «ARETES»). Las marcas deben ser la palabra completa («LEE» cubre «LEE JEANS» pero no «LEEDS»).</p>
+        <div class="campo"><label for="vipx-palabras">Palabras en la descripción (una por renglón)</label><textarea id="vipx-palabras" rows="6" class="texto" placeholder="bolso">${esc((j.excepciones.reducido?.palabras ?? []).join('\n'))}</textarea></div>
+        <div class="campo"><label for="vipx-marcas-red">Marcas con el mismo porcentaje (una por renglón)</label><textarea id="vipx-marcas-red" rows="3" class="texto" placeholder="LEE">${esc((j.excepciones.reducido?.marcas ?? []).join('\n'))}</textarea></div>
         <button class="btn btn-primario" type="submit" style="width:auto">${ico('check')}<span>Guardar excepciones</span></button></form></section>`;
     const aviso = (t, tipo = 'error') => { const m = $('#msg-vip-admin'); m.className = `mensaje ${tipo}`; m.textContent = t; };
     let editando = null;
-    const limpiarForm = () => { editando = null; $('#vip-form-titulo').textContent = 'Nuevo cliente VIP'; for (const id of ['#vipa-nombre', '#vipa-tel', '#vipa-pct', '#vipa-hasta']) $(id).value = ''; $('#vipa-cancelar').hidden = true; };
+    const limpiarForm = () => { editando = null; $('#vip-form-titulo').textContent = 'Nuevo cliente VIP'; for (const id of ['#vipa-nombre', '#vipa-tel', '#vipa-pct', '#vipa-red', '#vipa-hasta']) $(id).value = ''; $('#vipa-cancelar').hidden = true; };
     $('#vipa-cancelar').addEventListener('click', limpiarForm);
     $('#form-vip-alta').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
-        j = await api('/api/admin/vip', { ...(editando ? { id: editando } : {}), nombre: $('#vipa-nombre').value, telefono: $('#vipa-tel').value, pct: Number($('#vipa-pct').value), vigente_hasta: $('#vipa-hasta').value || null });
+        j = await api('/api/admin/vip', { ...(editando ? { id: editando } : {}), nombre: $('#vipa-nombre').value, telefono: $('#vipa-tel').value, pct: Number($('#vipa-pct').value), pct_reducido: $('#vipa-red').value.trim() === '' ? null : Number($('#vipa-red').value), vigente_hasta: $('#vipa-hasta').value || null });
         pintar(); $('#msg-vip-admin').className = 'mensaje ok'; $('#msg-vip-admin').textContent = 'Cliente VIP guardado. Llega a las cajas en cuanto sincronizan.';
       } catch (e) { aviso(e.message); }
     });
@@ -4783,7 +4790,7 @@ async function vistaVip() {
       const v = j.clientes.find((x) => x.id === tr.dataset.vip);
       tr.querySelector('.v-editar').addEventListener('click', () => {
         editando = v.id; $('#vip-form-titulo').textContent = `Editar: ${v.nombre}`;
-        $('#vipa-nombre').value = v.nombre; $('#vipa-tel').value = v.telefono; $('#vipa-pct').value = v.pct; $('#vipa-hasta').value = v.vigente_hasta ?? ''; $('#vipa-cancelar').hidden = false; $('#vipa-nombre').focus();
+        $('#vipa-nombre').value = v.nombre; $('#vipa-tel').value = v.telefono; $('#vipa-pct').value = v.pct; $('#vipa-red').value = v.pct_reducido ?? ''; $('#vipa-hasta').value = v.vigente_hasta ?? ''; $('#vipa-cancelar').hidden = false; $('#vipa-nombre').focus();
       });
       tr.querySelector('.v-activo').addEventListener('click', async () => { try { j = await api('/api/admin/vip', { id: v.id, activo: !v.activo }); pintar(); } catch (e) { aviso(e.message); } });
       tr.querySelector('.v-eliminar').addEventListener('click', async () => { if (!confirm(`¿Eliminar a ${v.nombre}? Sus ventas anteriores conservan su nombre.`)) return; try { j = await api('/api/admin/vip/eliminar', { id: v.id }); pintar(); } catch (e) { aviso(e.message); } });
@@ -4792,7 +4799,7 @@ async function vistaVip() {
       ev.preventDefault();
       const lineas = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
       try {
-        j = await api('/api/admin/vip/excepciones', { marcas: lineas($('#vipx-marcas').value), departamentos: lineas($('#vipx-deptos').value) });
+        j = await api('/api/admin/vip/excepciones', { marcas: lineas($('#vipx-marcas').value), departamentos: lineas($('#vipx-deptos').value), reducido_palabras: lineas($('#vipx-palabras').value), reducido_marcas: lineas($('#vipx-marcas-red').value) });
         pintar(); $('#msg-vip-admin').className = 'mensaje ok'; $('#msg-vip-admin').textContent = 'Excepciones guardadas.';
       } catch (e) { aviso(e.message); }
     });

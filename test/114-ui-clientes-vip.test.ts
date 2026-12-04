@@ -35,6 +35,14 @@ describe('[navegador real] Clientes VIP: Administración y caja', { timeout: 240
     await a.click('#vipa-guardar');
     await a.waitForSelector('#tabla-vip tr[data-vip]');
     assert.match((await a.textContent('#tabla-vip'))!, /María López Soto[\s\S]*15%/);
+    // lo nuevo: % en bolsos y accesorios (columna y campo) y la lista de palabras que ya viene de fábrica
+    assert.match((await a.textContent('#tabla-vip thead'))!, /En bolsos y accesorios/);
+    assert.match((await a.inputValue('#vipx-palabras')), /bolso[\s\S]*cartera[\s\S]*cinto/);
+    assert.equal(await a.inputValue('#vipx-marcas-red'), 'LEE');
+    await a.click('#tabla-vip tr[data-vip] .v-editar');
+    await a.fill('#vipa-pct', '25'); await a.fill('#vipa-red', '15');
+    await a.click('#vipa-guardar');
+    await a.waitForFunction(() => /25%/.test(document.querySelector('#tabla-vip tbody')!.textContent!) && /15%/.test(document.querySelector('#tabla-vip tbody')!.textContent!));
     await a.fill('#vipx-marcas', 'Efentus');
     await a.click('#form-vip-ex button[type="submit"]');
     await a.waitForFunction(() => /Excepciones guardadas/.test(document.querySelector('#msg-vip-admin')!.textContent!));
@@ -57,7 +65,7 @@ describe('[navegador real] Clientes VIP: Administración y caja', { timeout: 240
     await c.fill('#vip-clave', '4321');
     await c.click('#vip-aplicar');
     await c.waitForSelector('[data-vip-venta]');
-    assert.match((await c.textContent('[data-vip-venta]'))!, /María López Soto 15%/);
+    assert.match((await c.textContent('[data-vip-venta]'))!, /María López Soto 25% \(15% en bolsos y accesorios\)/);
     await c.click('#btn-quitar-vip');
     await c.waitForSelector('[data-vip-venta]', { state: 'detached' });
     assert.deepEqual(errores.filter((e) => !/401|403|Failed to load resource/.test(e)), []);

@@ -44,7 +44,7 @@ it('VIP2 de punta a punta: Administración da de alta al cliente y sus excepcion
   assert.equal((await api(caja.url, '/api/login', { usuario: 'Lupe', clave: '4321' })).status, 200);
   // la caja ve la lista (sin teléfono) y elige
   const lista = (await api(caja.url, '/api/venta/vip')).json;
-  assert.deepEqual(lista.vips, [{ id: vip.id, nombre: 'María López', pct: 15 }]);
+  assert.deepEqual(lista.vips, [{ id: vip.id, nombre: 'María López', pct: 15, pct_reducido: null }]);
   assert.equal(lista.pide_clave, true);
   const c = (await api(caja.url, '/api/venta/nueva', {})).json.cart;
   await api(caja.url, '/api/venta/escanear', { cart: c, codigo: '0002026090782' }); // jeans $899

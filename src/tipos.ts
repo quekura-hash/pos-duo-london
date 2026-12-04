@@ -106,7 +106,7 @@ export interface Venta {
   /** Venta a una empleada (descuento de empleada; puede pagarse a crédito de su cuenta). */
   empleada?: { id: string; nombre: string; sin_supervisor?: boolean };
   /** Venta con descuento de cliente VIP: quién es, su porcentaje y quién lo aplicó en la caja. */
-  vip?: { id: string; nombre: string; pct: number; aplico: string };
+  vip?: { id: string; nombre: string; pct: number; pct_reducido?: number | null; aplico: string };
   /** Cupones de recompensa regalados en este ticket (cada uno con su código único). */
   recompensas?: import('./recompensas.ts').RecompensaEmitida[];
   /** Avisos del arbitraje del hub al confirmar (p. ej. sobreventa). No forman parte de la operación persistida. */

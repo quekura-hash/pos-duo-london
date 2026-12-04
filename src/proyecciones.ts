@@ -634,18 +634,23 @@ export function configEmpleadas(ops: Op[]): ConfigEmpleadas {
   return o ? { pct: o.payload.pct, pct_uniforme: o.payload.pct_uniforme, marcas: o.payload.marcas ?? [], departamentos: o.payload.departamentos ?? [] } : CONFIG_EMPLEADAS_INICIAL;
 }
 // ── Clientes VIP: descuento especial por cliente, autorizado por Administración, con excepciones (marcas y departamentos) ──
-export interface ClienteVip { id: string; nombre: string; telefono: string; pct: number; activo: boolean; vigente_hasta: string | null }
-export interface ExcepcionesVip { marcas: string[]; departamentos: string[] }
+/** `pct_reducido`: porcentaje de ese cliente en bolsos y accesorios y en las marcas de la lista «reducido» (null = el mismo porcentaje de siempre). */
+export interface ClienteVip { id: string; nombre: string; telefono: string; pct: number; pct_reducido: number | null; activo: boolean; vigente_hasta: string | null }
+/** `reducido`: qué artículos llevan el `pct_reducido` de cada cliente: los que tengan alguna de las palabras en la descripción y los de las marcas listadas. */
+export interface ExcepcionesVip { marcas: string[]; departamentos: string[]; reducido: { palabras: string[]; marcas: string[] } }
+/** Lista inicial (hasta que Administración la cambie): bolsos y accesorios por descripción, y la marca LEE. */
+export const REDUCIDO_VIP_INICIAL = { palabras: ['accesorio', 'arete', 'collar', 'accesorio fashion', 'bolsa', 'bolso', 'cartera', 'pashmina', 'bufanda', 'cinto'], marcas: ['LEE'] };
 /** Clientes VIP: el último registro de cada uno (`vip.guardado`); los eliminados no aparecen. Ordenados por nombre. */
 export function clientesVip(ops: Op[]): ClienteVip[] {
   const m = new Map<string, ClienteVip & { eliminado?: boolean }>();
-  for (const o of ops) if (o.tipo === 'vip.guardado') m.set(o.payload.id, { id: o.payload.id, nombre: o.payload.nombre, telefono: o.payload.telefono ?? '', pct: o.payload.pct, activo: o.payload.activo !== false, vigente_hasta: o.payload.vigente_hasta ?? null, eliminado: !!o.payload.eliminado });
+  for (const o of ops) if (o.tipo === 'vip.guardado') m.set(o.payload.id, { id: o.payload.id, nombre: o.payload.nombre, telefono: o.payload.telefono ?? '', pct: o.payload.pct, pct_reducido: typeof o.payload.pct_reducido === 'number' ? o.payload.pct_reducido : null, activo: o.payload.activo !== false, vigente_hasta: o.payload.vigente_hasta ?? null, eliminado: !!o.payload.eliminado });
   return [...m.values()].filter((v) => !v.eliminado).map(({ eliminado: _e, ...v }) => v).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 /** Lo que NO lleva descuento VIP: marcas y departamentos (el último `vip.excepciones`). Coincide si el nombre del artículo contiene el texto. */
 export function excepcionesVip(ops: Op[]): ExcepcionesVip {
   const o = ops.filter((x) => x.tipo === 'vip.excepciones').at(-1);
-  return o ? { marcas: o.payload.marcas ?? [], departamentos: o.payload.departamentos ?? [] } : { marcas: [], departamentos: [] };
+  const reducido = { palabras: o?.payload.reducido_palabras ?? REDUCIDO_VIP_INICIAL.palabras, marcas: o?.payload.reducido_marcas ?? REDUCIDO_VIP_INICIAL.marcas };
+  return o ? { marcas: o.payload.marcas ?? [], departamentos: o.payload.departamentos ?? [], reducido } : { marcas: [], departamentos: [], reducido };
 }
 export interface MovimientoEmpleada {
   ocurrio_en: string;

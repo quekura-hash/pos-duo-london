@@ -496,7 +496,7 @@ export class Central {
   }
   /** Porcentajes del descuento de empleada (solo Administración). */
   /** Alta o cambio de un cliente VIP (nombre completo, teléfono opcional, su porcentaje de descuento, si está activo y hasta cuándo vale). Solo Administración. */
-  guardarVip(d: { id?: string; nombre?: string; telefono?: string; pct?: number; activo?: boolean; vigente_hasta?: string | null }, por: string): { ok: true; vip: ClienteVip } | { ok: false; error: { codigo: 'DATOS_INVALIDOS' | 'NO_EXISTE'; mensaje: string } } {
+  guardarVip(d: { id?: string; nombre?: string; telefono?: string; pct?: number; pct_reducido?: number | null; activo?: boolean; vigente_hasta?: string | null }, por: string): { ok: true; vip: ClienteVip } | { ok: false; error: { codigo: 'DATOS_INVALIDOS' | 'NO_EXISTE'; mensaje: string } } {
     const lista = clientesVip(this.repo.ops());
     const actual = d.id ? lista.find((v) => v.id === d.id) : undefined;
     if (d.id && !actual) return { ok: false, error: { codigo: 'NO_EXISTE', mensaje: 'el cliente VIP no existe' } };
@@ -508,24 +508,29 @@ export class Central {
     if (!Number.isInteger(pct) || pct! < 1 || pct! > 100) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'el descuento es un porcentaje entero de 1 a 100' } };
     const vigente_hasta = d.vigente_hasta === undefined ? (actual?.vigente_hasta ?? null) : (d.vigente_hasta || null);
     if (vigente_hasta !== null && !fechaValida(vigente_hasta)) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'la vigencia debe ser una fecha válida (AAAA-MM-DD)' } };
+    const pct_reducido = d.pct_reducido === undefined ? (actual?.pct_reducido ?? null) : d.pct_reducido;
+    if (pct_reducido !== null && (!Number.isInteger(pct_reducido) || pct_reducido < 1 || pct_reducido > 100)) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'el descuento en bolsos y accesorios es un porcentaje entero de 1 a 100 (vacío = el mismo de siempre)' } };
     const id = actual?.id ?? `vip-${uuid().slice(0, 8)}`;
     const activo = d.activo ?? actual?.activo ?? true;
-    this.emitirAdmin('vip.guardado', { id, nombre, telefono, pct, activo, vigente_hasta, por });
-    return { ok: true, vip: { id, nombre, telefono, pct: pct!, activo, vigente_hasta } };
+    this.emitirAdmin('vip.guardado', { id, nombre, telefono, pct, ...(pct_reducido !== null ? { pct_reducido } : {}), activo, vigente_hasta, por });
+    return { ok: true, vip: { id, nombre, telefono, pct: pct!, pct_reducido, activo, vigente_hasta } };
   }
   eliminarVip(id: string, por: string): { ok: true } | { ok: false; error: { codigo: 'NO_EXISTE'; mensaje: string } } {
     const v = clientesVip(this.repo.ops()).find((x) => x.id === id);
     if (!v) return { ok: false, error: { codigo: 'NO_EXISTE', mensaje: 'el cliente VIP no existe' } };
-    this.emitirAdmin('vip.guardado', { id, nombre: v.nombre, telefono: v.telefono, pct: v.pct, activo: false, vigente_hasta: v.vigente_hasta, eliminado: true, por });
+    this.emitirAdmin('vip.guardado', { id, nombre: v.nombre, telefono: v.telefono, pct: v.pct, ...(v.pct_reducido !== null ? { pct_reducido: v.pct_reducido } : {}), activo: false, vigente_hasta: v.vigente_hasta, eliminado: true, por });
     return { ok: true };
   }
   /** Lo que NO lleva descuento VIP: marcas y departamentos (basta con que el nombre del artículo contenga el texto). Aplica a todos los clientes VIP. */
-  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[] }, por: string): { ok: true; excepciones: ExcepcionesVip } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
+  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[]; reducido_palabras?: string[]; reducido_marcas?: string[] }, por: string): { ok: true; excepciones: ExcepcionesVip } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
     const limpiar = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((x) => String(x ?? '').trim().replace(/\s+/g, ' ')).filter((x) => x.length > 0))];
     const marcas = limpiar(d.marcas), departamentos = limpiar(d.departamentos);
-    if ([...marcas, ...departamentos].some((x) => x.length < 2 || x.length > 60)) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'cada excepción lleva de 2 a 60 caracteres' } };
-    this.emitirAdmin('vip.excepciones', { marcas, departamentos, por });
-    return { ok: true, excepciones: { marcas, departamentos } };
+    // La lista de bolsos y accesorios (palabras y marcas): lo que no se manda se conserva como estaba.
+    const actual = excepcionesVip(this.repo.ops()).reducido;
+    const reducido = { palabras: d.reducido_palabras === undefined ? actual.palabras : limpiar(d.reducido_palabras), marcas: d.reducido_marcas === undefined ? actual.marcas : limpiar(d.reducido_marcas) };
+    if ([...marcas, ...departamentos, ...reducido.palabras, ...reducido.marcas].some((x) => x.length < 2 || x.length > 60)) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'cada excepción y cada palabra lleva de 2 a 60 caracteres' } };
+    this.emitirAdmin('vip.excepciones', { marcas, departamentos, reducido_palabras: reducido.palabras, reducido_marcas: reducido.marcas, por });
+    return { ok: true, excepciones: { marcas, departamentos, reducido } };
   }
   /** Porcentajes del descuento de empleada y artículos que NO lo llevan (por marca o departamento). Lo que no se manda se conserva como estaba. */
   fijarConfigEmpleadas(d: { pct?: number; pct_uniforme?: number; marcas?: string[]; departamentos?: string[] }, por: string): { ok: true } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
@@ -1191,7 +1196,7 @@ interface Carrito {
   /** Venta a una empleada: descuento de empleada (15 %, o 30 % en uniformes) y, si quiere, cargo a su cuenta. Se confirma con la clave de la empleada. */
   empleada?: { id: string; nombre: string; sin_supervisor?: boolean };
   /** Cliente VIP elegido en la venta (su porcentaje queda fijo en esta venta) y quién lo aplicó con su clave. */
-  vip?: { id: string; nombre: string; pct: number; aplico: string };
+  vip?: { id: string; nombre: string; pct: number; pct_reducido?: number | null; aplico: string };
   /** Cambio en curso: piezas que la clienta regresa de una venta anterior; su importe es un crédito que se descuenta de lo que se lleve en ESTA venta. */
   cambio?: CambioEnCurso;
   /** Venta en espera: el cliente se fue un momento y la caja atiende a otro. No reserva existencias; se recalcula al retomarla. */
@@ -1981,7 +1986,7 @@ export class Caja {
   }
   /** El cliente VIP de la venta con las excepciones de hoy (para calcular el descuento). */
   private vipDeCarrito(c: Carrito): ConfigVip | null {
-    return c.vip ? { id: c.vip.id, nombre: c.vip.nombre, pct: c.vip.pct, ...this.excepcionesVip() } : null;
+    return c.vip ? { id: c.vip.id, nombre: c.vip.nombre, pct: c.vip.pct, pct_reducido: c.vip.pct_reducido ?? null, ...this.excepcionesVip() } : null;
   }
   /** Aplica el descuento de un cliente VIP a la venta: pide la clave de quien cobra (queda anotado) y compite con las promociones (aplica el que más le convenga a la clienta). */
   asignarVip(cartId: string, d: { vip_id: string; clave?: string; usuario: string }): NonNullable<Carrito['vip']> {
@@ -1991,7 +1996,7 @@ export class Caja {
     const v = this.vipsDisponibles().find((x) => x.id === d.vip_id);
     if (!v) throw new ErrorDominio('VIP_INEXISTENTE', 'ese cliente VIP no está activo');
     if (this.controlesConClave()) this.verificarClaveCajero(d.usuario, String(d.clave ?? ''));
-    c.vip = { id: v.id, nombre: v.nombre, pct: v.pct, aplico: d.usuario };
+    c.vip = { id: v.id, nombre: v.nombre, pct: v.pct, ...(v.pct_reducido !== null ? { pct_reducido: v.pct_reducido } : {}), aplico: d.usuario };
     this.recalcular(c);
     this.repo.kvSet(`cart:${cartId}`, c);
     return c.vip;

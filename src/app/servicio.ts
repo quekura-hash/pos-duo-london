@@ -39,7 +39,7 @@ export interface VistaCarrito {
   /** Venta a empleada: quién es, los porcentajes que se aplican y cuánto crédito le queda (para mostrar). */
   empleada?: { id: string; nombre: string; pct: number; pct_uniforme: number; credito_disponible: number; credito_limite: number; credito_saldo: number; abonos_recientes: { fecha: string; monto: number }[] } | null;
   /** Cliente VIP de la venta (su descuento compite con las promociones). */
-  vip?: { id: string; nombre: string; pct: number } | null;
+  vip?: { id: string; nombre: string; pct: number; pct_reducido?: number | null } | null;
   /** Depósito en garantía aplicado a esta venta (lo que cubre ya está descontado de `total`). */
   deposito?: { deposito_id: string; folio: string; clienta: string; saldo: number; aplicado: number; resto_saldo: number } | null;
   id: string;
@@ -508,7 +508,7 @@ export class ServicioCaja {
       })() : null,
       vendedora: c.vendedora ?? null,
       empleada: c.empleada ? { ...c.empleada, ...this.caja.configEmpleadas(), credito_disponible: this.caja.cuentaEmpleada(c.empleada.id).disponible, credito_limite: this.caja.cuentaEmpleada(c.empleada.id).limite, credito_saldo: this.caja.cuentaEmpleada(c.empleada.id).saldo, abonos_recientes: this.caja.abonosRecientes(c.empleada.id, 5) } : null,
-      vip: c.vip ? { id: c.vip.id, nombre: c.vip.nombre, pct: c.vip.pct } : null,
+      vip: c.vip ? { id: c.vip.id, nombre: c.vip.nombre, pct: c.vip.pct, pct_reducido: c.vip.pct_reducido ?? null } : null,
       promos: c.descuentos?.aplicadas ?? [], cupon: c.descuentos?.cupon ?? null,
       tasa: c.tasa ? { version: c.tasa.version, tasa: c.tasa.tasa, texto: formatoTasa(c.tasa.tasa), hay_nueva: (this.caja.tipoCambio()?.version ?? 0) > c.tasa.version } : null,
       existencias: Object.fromEntries(c.lineas.map((l) => { const e = this.caja.existenciaVerificada(l.item_id); return [l.item_id, { saldo: e.saldo, verificada: e.verificada, limbo: this.caja.saldoLimbo(l.item_id) }]; })),
@@ -540,7 +540,7 @@ export class ServicioCaja {
     return p ? { activa: true, tienda: this.caja.tienda, periodos: p } : { activa: false, tienda: this.caja.tienda, periodos: null };
   }
   vips() {
-    return { vips: this.caja.vipsDisponibles().map(({ id, nombre, pct }) => ({ id, nombre, pct })), pide_clave: this.caja.controlesConClave(), excepciones: this.caja.excepcionesVip(), yo: this.actor.usuario };
+    return { vips: this.caja.vipsDisponibles().map(({ id, nombre, pct, pct_reducido }) => ({ id, nombre, pct, pct_reducido })), pide_clave: this.caja.controlesConClave(), excepciones: this.caja.excepcionesVip(), yo: this.actor.usuario };
   }
   asignarVip(cartId: string, d: { vip_id: string; clave?: string }) {
     this.caja.asignarVip(cartId, { vip_id: String(d.vip_id ?? ''), clave: d.clave, usuario: this.actor.usuario });
@@ -1472,7 +1472,7 @@ export class ServicioAdmin {
     const ops = this.fuente();
     return { clientes: clientesVip(ops), excepciones: excepcionesVip(ops), departamentos: proyDepartamentos(ops).filter((d) => d.activo !== false).map((d) => d.nombre) };
   }
-  guardarVip(d: { id?: string; nombre?: string; telefono?: string; pct?: number; activo?: boolean; vigente_hasta?: string | null }) {
+  guardarVip(d: { id?: string; nombre?: string; telefono?: string; pct?: number; pct_reducido?: number | null; activo?: boolean; vigente_hasta?: string | null }) {
     if (!this.central) throw new ErrorDominio('SIN_CENTRAL', 'esta sesión no tiene acceso al servicio central');
     const r = this.central.guardarVip(d, this.actor.usuario);
     if (!r.ok) throw new ErrorDominio(r.error.codigo === 'NO_EXISTE' ? 'NO_ENCONTRADO' : 'DATOS_INVALIDOS', r.error.mensaje);
@@ -1484,7 +1484,7 @@ export class ServicioAdmin {
     if (!r.ok) throw new ErrorDominio('NO_ENCONTRADO', r.error.mensaje);
     return this.vipAdmin();
   }
-  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[] }) {
+  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[]; reducido_palabras?: string[]; reducido_marcas?: string[] }) {
     if (!this.central) throw new ErrorDominio('SIN_CENTRAL', 'esta sesión no tiene acceso al servicio central');
     const r = this.central.fijarExcepcionesVip(d, this.actor.usuario);
     if (!r.ok) throw new ErrorDominio('DATOS_INVALIDOS', r.error.mensaje);
