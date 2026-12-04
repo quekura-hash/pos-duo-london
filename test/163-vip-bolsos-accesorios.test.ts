@@ -50,6 +50,9 @@ it('VR2 cómo se busca: por el inicio de una palabra de la descripción, sin imp
   const r = REDUCIDO_VIP_INICIAL;
   for (const d of ['ARETES', 'Aretes largos', 'Set de collares', 'Bolsos de dama', 'CARTERA', 'Bufandas', 'Cintos', 'pashmina', 'Accesorios de noche', 'Porta-bolso']) assert.equal(esReducidoVip({ descripcion: d, marca: 'X' }, r), true, d);
   for (const d of ['Blusa', 'Escollar', 'Carrete', 'Vestido', 'Pantalon cintura alta', 'Sombrero']) assert.equal(esReducidoVip({ descripcion: d, marca: 'X' }, { palabras: ['arete', 'collar', 'bolso', 'cinto'], marcas: [] }), false, d);
+  // las bolsas de regalo del catálogo también llevan el reducido (15 %); las cajas y envolturas, no
+  for (const d of ['BOLSA DE REGALO', 'bolsa de regalo', 'BOLSA DE REGALO CHICA', 'BOLSA REGALO', 'BOLSA D REGALO', 'bolsa de 15']) assert.equal(esReducidoVip({ descripcion: d, marca: '' }, r), true, d);
+  for (const d of ['CAJA DE REGALO', 'caja grande navidad', 'ENVOLTURA CHICA RAYAS']) assert.equal(esReducidoVip({ descripcion: d, marca: '' }, r), false, d);
   assert.equal(esReducidoVip({ descripcion: 'Pantalon', marca: 'LEE' }, r), true);
   assert.equal(esReducidoVip({ descripcion: 'Pantalon', marca: 'Lee Jeans' }, r), true);
   assert.equal(esReducidoVip({ descripcion: 'Pantalon', marca: 'LEEDS' }, r), false);
