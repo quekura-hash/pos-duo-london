@@ -592,9 +592,12 @@ describe('[navegador real — Chromium con Playwright, UI sobre SQLite]', { time
     ctx.m.central.fijarTipoCambio(190000, 'Gerencia', 1);
     ctx.m.pump();
     await page.waitForSelector('#aviso-tasa-nueva', { timeout: 9000 });
+    await page.click('#dolar-enterada'); // el cambio del dólar también muestra el aviso grande «Enterada»
+    await page.waitForFunction(() => !document.querySelector('#dlg-aviso-dolar[open]'));
     assert.match((await page.textContent('#aviso-tasa-nueva'))!, /cambió a \$19\.00 \(v2\).*conserva/);
     assert.equal(await page.textContent('#usd-equivalente'), '$900.00', 'no se recalcula con la nueva tasa');
     await page.fill('#recibido', '500'); // $900 + $500 = $1,400 → cambio $51
+    await page.waitForTimeout(300);
     assert.deepEqual([await page.textContent('#lbl-cambio'), await page.textContent('#cambio')], ['Cambio', '$51.00']);
     await page.screenshot({ path: join(CAPTURAS, '16-cobro-con-dolares-cambio.png') });
     await page.click('#btn-cobrar');

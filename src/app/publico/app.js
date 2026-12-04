@@ -3537,7 +3537,7 @@ async function abrirVip() {
   if (!j.vips.length) return msg('No hay clientes VIP activos. Administración los da de alta en Configuración › Clientes VIP.', 'aviso');
   const d = dialogo('dlg-vip');
   d.setAttribute('aria-labelledby', 'vip-titulo');
-  const ex = [...(j.excepciones.marcas ?? []), ...(j.excepciones.departamentos ?? [])];
+  const ex = [...(j.excepciones.marcas ?? []), ...(j.excepciones.departamentos ?? []), ...(j.excepciones.palabras ?? []).map((p) => `artículos con «${p}»`)];
   d.innerHTML = `<h2 id="vip-titulo" style="margin-top:0">Cliente VIP</h2>
     <p class="nota">Elija al cliente: su descuento lo fijó Administración. <b>No se combina con promociones</b>: aplica el que más le convenga.${ex.length ? ` No aplica a: ${esc(ex.join(', '))}.` : ''}</p>
     <form id="form-vip" autocomplete="off">
@@ -4859,6 +4859,8 @@ async function vistaVip() {
         <div class="campo"><label for="vipx-marcas">Marcas (una por renglón)</label><textarea id="vipx-marcas" rows="4" class="texto" placeholder="Victoria's Secret">${esc((j.excepciones.marcas ?? []).join('\n'))}</textarea></div>
         <div class="campo"><label for="vipx-deptos">Departamentos (uno por renglón)</label><textarea id="vipx-deptos" rows="4" class="texto" placeholder="Accesorios de noche">${esc((j.excepciones.departamentos ?? []).join('\n'))}</textarea>
           ${j.departamentos.length ? `<small class="nota">Departamentos que existen: ${esc(j.departamentos.join(', '))}</small>` : ''}</div>
+        <div class="campo"><label for="vipx-palabras-ex">Palabras en la descripción que NO llevan descuento (una por renglón)</label><textarea id="vipx-palabras-ex" rows="4" class="texto" placeholder="gift card">${esc((j.excepciones.palabras ?? []).join('\n'))}</textarea>
+          <small class="nota">Si la descripción del artículo tiene una palabra que <b>empiece</b> con el texto, queda fuera del descuento VIP («bolsa» cubre «BOLSAS»). Tiene prioridad sobre el porcentaje reducido.</small></div>
         <h3 style="margin:12px 0 4px">Bolsos y accesorios (porcentaje reducido)</h3>
         <p class="nota">Los clientes que tengan un «% en bolsos y accesorios» lo reciben en estos artículos en lugar de su porcentaje general. Una palabra cuenta si la <b>descripción</b> del artículo tiene una palabra que <b>empiece</b> con ella («arete» cubre «ARETES»). Las marcas deben ser la palabra completa («LEE» cubre «LEE JEANS» pero no «LEEDS»).</p>
         <div class="campo"><label for="vipx-palabras">Palabras en la descripción (una por renglón)</label><textarea id="vipx-palabras" rows="6" class="texto" placeholder="bolso">${esc((j.excepciones.reducido?.palabras ?? []).join('\n'))}</textarea></div>
@@ -4888,7 +4890,7 @@ async function vistaVip() {
       ev.preventDefault();
       const lineas = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
       try {
-        j = await api('/api/admin/vip/excepciones', { marcas: lineas($('#vipx-marcas').value), departamentos: lineas($('#vipx-deptos').value), reducido_palabras: lineas($('#vipx-palabras').value), reducido_marcas: lineas($('#vipx-marcas-red').value) });
+        j = await api('/api/admin/vip/excepciones', { marcas: lineas($('#vipx-marcas').value), departamentos: lineas($('#vipx-deptos').value), palabras: lineas($('#vipx-palabras-ex').value), reducido_palabras: lineas($('#vipx-palabras').value), reducido_marcas: lineas($('#vipx-marcas-red').value) });
         pintar(); $('#msg-vip-admin').className = 'mensaje ok'; $('#msg-vip-admin').textContent = 'Excepciones guardadas.';
       } catch (e) { aviso(e.message); }
     });

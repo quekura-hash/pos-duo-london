@@ -211,7 +211,7 @@ export interface ConfigEmpleada { pct: number; pct_uniforme: number; marcas?: st
 /** Id del «descuento VIP» entre las candidatas: compite con las promociones, cupones y el de empleada (aplica el que más le convenga, no se combinan). */
 export const ID_DESCUENTO_VIP = 'descuento-vip';
 /** Cliente VIP de la venta: su porcentaje y lo que queda fuera (marcas y departamentos cuyo nombre contenga el texto). */
-export interface ConfigVip { id: string; nombre: string; pct: number; marcas: string[]; departamentos: string[]; pct_reducido?: number | null; reducido?: { palabras: string[]; marcas: string[] } }
+export interface ConfigVip { id: string; nombre: string; pct: number; marcas: string[]; departamentos: string[]; palabras?: string[]; pct_reducido?: number | null; reducido?: { palabras: string[]; marcas: string[] } }
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /**
  * ¿Es un bolso o accesorio (o una marca de la lista) que lleva el porcentaje reducido del cliente? Las palabras se buscan en la descripción al INICIO de una palabra,
@@ -258,6 +258,8 @@ export function calcularDescuentos(lineas: Linea[], promos: Promocion[], codigoC
     const reducido = vip.pct_reducido != null && vip.pct_reducido !== vip.pct && vip.reducido ? vip.reducido : null;
     for (const l of merc) {
       if (excluidoDelVip(l, vip)) continue;
+      // Palabras en la descripción que dejan el artículo fuera (mismo criterio que la lista de bolsos y accesorios: al inicio de una palabra, sin acentos ni mayúsculas).
+      if (vip.palabras?.length && esReducidoVip(l, { palabras: vip.palabras, marcas: [] })) continue;
       const pct = reducido && esReducidoVip(l, reducido) ? vip.pct_reducido! : vip.pct;
       const m = Math.min(aPesosEnteros((restante(l) * pct) / 100), restante(l));
       if (m > 0) por.set(l, m);

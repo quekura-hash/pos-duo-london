@@ -1504,7 +1504,7 @@ export class ServicioAdmin {
     if (!r.ok) throw new ErrorDominio('NO_ENCONTRADO', r.error.mensaje);
     return this.vipAdmin();
   }
-  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[]; reducido_palabras?: string[]; reducido_marcas?: string[] }) {
+  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[]; palabras?: string[]; reducido_palabras?: string[]; reducido_marcas?: string[] }) {
     if (!this.central) throw new ErrorDominio('SIN_CENTRAL', 'esta sesión no tiene acceso al servicio central');
     const r = this.central.fijarExcepcionesVip(d, this.actor.usuario);
     if (!r.ok) throw new ErrorDominio('DATOS_INVALIDOS', r.error.mensaje);

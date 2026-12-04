@@ -637,7 +637,7 @@ export function configEmpleadas(ops: Op[]): ConfigEmpleadas {
 /** `pct_reducido`: porcentaje de ese cliente en bolsos y accesorios y en las marcas de la lista «reducido» (null = el mismo porcentaje de siempre). */
 export interface ClienteVip { id: string; nombre: string; telefono: string; pct: number; pct_reducido: number | null; activo: boolean; vigente_hasta: string | null }
 /** `reducido`: qué artículos llevan el `pct_reducido` de cada cliente: los que tengan alguna de las palabras en la descripción y los de las marcas listadas. */
-export interface ExcepcionesVip { marcas: string[]; departamentos: string[]; reducido: { palabras: string[]; marcas: string[] } }
+export interface ExcepcionesVip { marcas: string[]; departamentos: string[]; /** Palabras en la descripción que dejan al artículo fuera del descuento VIP. */ palabras: string[]; reducido: { palabras: string[]; marcas: string[] } }
 /** Lista inicial (hasta que Administración la cambie): bolsos y accesorios por descripción, y la marca LEE. */
 export const REDUCIDO_VIP_INICIAL = { palabras: ['accesorio', 'arete', 'collar', 'accesorio fashion', 'bolsa', 'bolso', 'cartera', 'pashmina', 'bufanda', 'cinto'], marcas: ['LEE'] };
 /** Clientes VIP: el último registro de cada uno (`vip.guardado`); los eliminados no aparecen. Ordenados por nombre. */
@@ -650,7 +650,7 @@ export function clientesVip(ops: Op[]): ClienteVip[] {
 export function excepcionesVip(ops: Op[]): ExcepcionesVip {
   const o = ops.filter((x) => x.tipo === 'vip.excepciones').at(-1);
   const reducido = { palabras: o?.payload.reducido_palabras ?? REDUCIDO_VIP_INICIAL.palabras, marcas: o?.payload.reducido_marcas ?? REDUCIDO_VIP_INICIAL.marcas };
-  return o ? { marcas: o.payload.marcas ?? [], departamentos: o.payload.departamentos ?? [], reducido } : { marcas: [], departamentos: [], reducido };
+  return o ? { marcas: o.payload.marcas ?? [], departamentos: o.payload.departamentos ?? [], palabras: o.payload.palabras ?? [], reducido } : { marcas: [], departamentos: [], palabras: [], reducido };
 }
 export interface MovimientoEmpleada {
   ocurrio_en: string;

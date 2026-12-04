@@ -532,15 +532,17 @@ export class Central {
     return { ok: true, mensaje_id };
   }
   /** Lo que NO lleva descuento VIP: marcas y departamentos (basta con que el nombre del artículo contenga el texto). Aplica a todos los clientes VIP. */
-  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[]; reducido_palabras?: string[]; reducido_marcas?: string[] }, por: string): { ok: true; excepciones: ExcepcionesVip } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
+  fijarExcepcionesVip(d: { marcas?: string[]; departamentos?: string[]; palabras?: string[]; reducido_palabras?: string[]; reducido_marcas?: string[] }, por: string): { ok: true; excepciones: ExcepcionesVip } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
     const limpiar = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((x) => String(x ?? '').trim().replace(/\s+/g, ' ')).filter((x) => x.length > 0))];
     const marcas = limpiar(d.marcas), departamentos = limpiar(d.departamentos);
     // La lista de bolsos y accesorios (palabras y marcas): lo que no se manda se conserva como estaba.
-    const actual = excepcionesVip(this.repo.ops()).reducido;
+    const previas = excepcionesVip(this.repo.ops());
+    const actual = previas.reducido;
+    const palabras = d.palabras === undefined ? previas.palabras : limpiar(d.palabras);
     const reducido = { palabras: d.reducido_palabras === undefined ? actual.palabras : limpiar(d.reducido_palabras), marcas: d.reducido_marcas === undefined ? actual.marcas : limpiar(d.reducido_marcas) };
-    if ([...marcas, ...departamentos, ...reducido.palabras, ...reducido.marcas].some((x) => x.length < 2 || x.length > 60)) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'cada excepción y cada palabra lleva de 2 a 60 caracteres' } };
-    this.emitirAdmin('vip.excepciones', { marcas, departamentos, reducido_palabras: reducido.palabras, reducido_marcas: reducido.marcas, por });
-    return { ok: true, excepciones: { marcas, departamentos, reducido } };
+    if ([...marcas, ...departamentos, ...palabras, ...reducido.palabras, ...reducido.marcas].some((x) => x.length < 2 || x.length > 60)) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'cada excepción y cada palabra lleva de 2 a 60 caracteres' } };
+    this.emitirAdmin('vip.excepciones', { marcas, departamentos, palabras, reducido_palabras: reducido.palabras, reducido_marcas: reducido.marcas, por });
+    return { ok: true, excepciones: { marcas, departamentos, palabras, reducido } };
   }
   /** Porcentajes del descuento de empleada y artículos que NO lo llevan (por marca o departamento). Lo que no se manda se conserva como estaba. */
   fijarConfigEmpleadas(d: { pct?: number; pct_uniforme?: number; marcas?: string[]; departamentos?: string[] }, por: string): { ok: true } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
