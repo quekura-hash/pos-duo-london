@@ -3,7 +3,7 @@
 --  · `mensaje.enviado` (Administración → cajas): lo escribe un supervisor o el asistente y se reparte a las cajas; una caja NO puede escribirlo.
 --  · `mensaje.recibido` y `mensaje.leido` los escribe cada caja (qué caja lo recibió y qué cajera lo leyó); Administración los lee.
 --  · El asistente también lee `mensaje.%` y puede escribir `mensaje.enviado`.
--- Es idempotente. PENDIENTE de aplicar a producción.
+-- Es idempotente. Aplicada a producción.
 
 create or replace function pos.tipo_para_cajas(t text) returns boolean
 language sql immutable as
