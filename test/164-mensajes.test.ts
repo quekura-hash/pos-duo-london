@@ -70,3 +70,8 @@ test('MS2 mensajes: ventanita en la caja y pantalla de Administración', async (
   await pa.waitForSelector('.msg-env');
   assert.match(await pa.locator('.msg-env').first().innerText(), /leído por\s*Lupe/);
 });
+
+test('MS3 la caja de Windows y la de prueba (que traen su propia página) incluyen el lugar de los mensajes', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['scripts/construir-caja.mjs', 'scripts/construir-prueba.mjs']) assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /id="msg-barra"/, f);
+});

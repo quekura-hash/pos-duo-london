@@ -73,7 +73,7 @@ const marcado = `
   <header class="encabezado" id="encabezado" aria-label="Estado de la caja"></header>
   <aside class="nav" aria-label="Navegación principal">
     <nav id="nav"></nav>
-    <div id="tc-barra" class="tc" aria-label="Tipo de cambio del dólar"></div>
+    <div id="msg-barra" class="msgs" aria-label="Mensajes de Administración"></div><div id="tc-barra" class="tc" aria-label="Tipo de cambio del dólar"></div>
     <p class="prueba" role="note"><strong>LonDuo POS</strong> · Smart Retail Management<br><span id="version-pos">${VERSION.texto}</span><br><strong>MODO DE PRUEBA</strong><br>Datos sintéticos · usuarios de prueba sin autenticación</p>
   </aside>
   <main id="vista" tabindex="-1"></main>
