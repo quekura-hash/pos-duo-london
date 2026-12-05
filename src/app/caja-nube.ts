@@ -229,6 +229,7 @@ export function iniciarCajaNube(o: { cliente: ClienteCaja; almacen?: AlmacenCaja
       puente.alBajar = (ops) => { for (const op of ops) if (relevanteParaHub(op, tienda)) m!.central.repo.encolar(op.op_id, `hub:${tienda}`); };
       m.reloj.fijar(ahora());
       const caja = m.caja(id.tienda, id.caja);
+      m.ctx.soloAcusaCaja = `${id.tienda}/${id.caja}`; // las demás cajas de este proceso no son equipos reales: no acusan recibo por ellas
       servicio = new ServicioCaja({
         caja, actor: { rol: 'cajero', usuario: `Caja ${id.tienda}-${id.caja}`, tienda: id.tienda, caja: id.caja }, impresora: o.impresora ?? new ImpresoraEquipo(),
         conexion: {

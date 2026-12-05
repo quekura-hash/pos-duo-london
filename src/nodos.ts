@@ -37,6 +37,8 @@ export interface Ctx {
   catalogoCompartido: boolean;
   /** Inyección de fallos dentro de transacciones (pruebas de atomicidad). */
   fallo?: (punto: string) => void;
+  /** Cuando una sola PC corre varias cajas de prueba en el mismo proceso (la caja real de Windows), solo la caja de ESA PC deja constancia de recibir mensajes. */
+  soloAcusaCaja?: string;
 }
 
 export interface Anclas {
@@ -1459,7 +1461,7 @@ export class Caja {
     if (this.repo.tieneOp(op.op_id)) return;
     this.repo.appendOp(op);
     // Un mensaje para su tienda: la caja deja anotado que ya lo recibió (una sola vez), aunque nadie lo haya abierto todavía.
-    if (op.tipo === 'mensaje.enviado' && Array.isArray(op.payload.tiendas) && op.payload.tiendas.includes(this.tienda)) {
+    if (op.tipo === 'mensaje.enviado' && Array.isArray(op.payload.tiendas) && op.payload.tiendas.includes(this.tienda) && (!this.ctx.soloAcusaCaja || this.ctx.soloAcusaCaja === `${this.tienda}/${this.caja}`)) {
       this.emitir('mensaje.recibido', { mensaje_id: op.payload.mensaje_id, tienda: this.tienda, caja: this.caja }, `mensaje.recibido:${op.payload.mensaje_id}:${this.tienda}/${this.caja}`);
     }
   }

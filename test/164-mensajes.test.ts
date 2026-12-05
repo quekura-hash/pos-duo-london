@@ -93,3 +93,14 @@ test('MS4 retirar: la caja ya no lo ve; Administración lo conserva marcado con 
   const c = (await api(caja.url, '/api/mensajes')).json;
   assert.deepEqual([c.mensajes.length, c.visibles.length, c.sin_leer], [0, 0, 0]);
 });
+
+test('MS5 recibido: en una PC real solo la caja de esa PC acusa recibo (no las otras cajas del mismo proceso)', async (t) => {
+  const ctx = nuevoMundo(sqlite, politica());
+  t.after(ctx.limpiar);
+  ctx.m.ctx.soloAcusaCaja = 'DUO/1';
+  const r = ctx.m.central.enviarMensaje({ texto: 'Aviso de prueba', tiendas: ['DUO', 'LON'] }, 'Edgardo');
+  assert.equal(r.ok, true);
+  for (let i = 0; i < 8; i++) ctx.m.pump();
+  const todos = [...ctx.m.cajas.values()].flatMap((c) => c.opsDe('mensaje.recibido')).map((o) => `${o.payload.tienda}/${o.payload.caja}`);
+  assert.deepEqual([...new Set(todos)], ['DUO/1']);
+});
