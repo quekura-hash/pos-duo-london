@@ -1547,6 +1547,8 @@ async function vistaCorte() {
           <tr><th scope="row">Mercancía recibida a cambio</th><td class="num" id="rc-recibida-cambio">${mxnODisp(v.mercancia_recibida_por_cambio)}</td></tr>
           <tr><th scope="row">Diferencias cobradas en cambios</th><td class="num" id="rc-dif-cambios">${mxnODisp(v.diferencias_cobradas_en_cambios)}</td></tr>
           <tr><th scope="row"><i class="ic" aria-hidden="true">${ico('undo')}</i>Devoluciones con reembolso</th><td class="num" id="rc-devoluciones">${mxnODisp(v.devoluciones_con_reembolso)}</td></tr></tbody></table></div>
+      ${v.cambio_usd_sugerido ? `<div class="mensaje aviso" id="cambio-usd-sugerido" role="status"><b>Faltan ${usd(v.cambio_usd_sugerido.usd)} y sobran ${mxn(v.cambio_usd_sugerido.pesos)}.</b> Coincide con ${usd(v.cambio_usd_sugerido.usd)} al tipo de cambio de ${mxn(Math.round(v.cambio_usd_sugerido.tasa / 100))} MXN. ¿Se le dio parte del cambio al cliente en dólares?<div class="filas" style="margin-top:8px"><button class="btn btn-primario" type="button" id="btn-cambio-usd" style="width:auto;flex:none">${ico('check')}<span>Sí, se dio cambio en dólares</span></button></div></div>` : ''}
+      ${v.cambio_usd_confirmado ? `<p class="nota" id="cambio-usd-confirmado">${ico('check')} Confirmado: se dieron ${usd(v.cambio_usd_confirmado.usd)} de cambio en dólares.</p>` : ''}
       <h3 style="margin:14px 0 6px">Conciliación del efectivo</h3>
       <div class="tabla-cont"><table id="resumen-cierre"><tbody>
         ${fila('rc-contado-mxn', 'Efectivo MXN de ventas contado', v.conteo_mxn && v.conteo_alcance === 'ventas' ? mxn(v.conteo_mxn.contado) : '—')}
@@ -1661,6 +1663,7 @@ async function vistaCorte() {
     });
   } else {
     $('#btn-volver-conteo')?.addEventListener('click', () => { S.cierrePaso = 2; vistaCorte(); });
+    $('#btn-cambio-usd')?.addEventListener('click', async () => { try { await api('/api/efectivo/cambio-usd', {}); await vistaCorte(); } catch (e) { alert(e.message); } });
     // Totalización bancaria: sin capturarla no se enciende CERRAR CORTE; si coincide con la tarjeta del sistema se confirma con ✅, y si no, se puede cerrar pero la diferencia queda marcada.
     const tot = $('#tot-banco');
     const leerTot = () => { const t = (tot?.value ?? '').trim(); if (!t) return null; const v = parseMXN(t); return v === null || v < 0 ? null : v; };

@@ -763,6 +763,7 @@ export function lineasTicketCorte(k: DatosCorte, cfg: NegocioCfg = NEGOCIOS[k.ti
     L.push(b('Dólares:'), t(dos('  Esperado', formatoUSD(k.efectivo_usd_esperado ?? 0), c)));
     if (k.conteo_usd) L.push(t(dos('  Contado', formatoUSD(k.conteo_usd.contado), c)), b(dos('  Diferencia', dif(k.diferencia_usd, formatoUSD), c)));
     else L.push(t('  Sin conteo de dólares'));
+    if (k.cambio_usd_confirmado) L.push(t(dos('  Cambio dado en dólares', formatoUSD(k.cambio_usd_confirmado.usd), c)));
     // Tipo de cambio con el que se valúan los dólares (el de cada operación; si cambió durante el día, una línea por tasa; sin cobros en dólares, el vigente).
     const porTasa = (Array.isArray(k.usd_por_tasa) ? k.usd_por_tasa : []) as { tasa: number; version: number; usd: number; equivalente: number }[];
     if (porTasa.length > 1) for (const x of porTasa) L.push(t(dos(`  ${formatoUSD(x.usd)} a $${formatoTasa(x.tasa)}`, formatoMXN(x.equivalente), c)));

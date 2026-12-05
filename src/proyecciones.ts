@@ -348,7 +348,7 @@ export interface MovimientoCaja {
   ocurrio_en: string;
   fecha: string;
   moneda: 'MXN' | 'USD';
-  tipo: 'fondo_inicial' | 'entrada' | 'retiro' | 'gasto' | 'cobro' | 'cambio' | 'devolucion' | 'cancelacion' | 'ajuste' | 'deposito_recibido' | 'deposito_devuelto';
+  tipo: 'fondo_inicial' | 'entrada' | 'retiro' | 'gasto' | 'cobro' | 'cambio' | 'devolucion' | 'cancelacion' | 'ajuste' | 'deposito_recibido' | 'deposito_devuelto' | 'cambio_usd';
   monto: number;
   ref?: string;
   /** Solo dólares de un cobro: tasa de ESA operación. */
@@ -366,6 +366,10 @@ export function movimientosCaja(ops: Op[], tienda: string, caja: number): Movimi
     const p = o.payload;
     if (o.tipo === 'cash.movement' && propia(p.tienda, p.caja)) {
       out.push({ ocurrio_en: o.ocurrio_en, fecha: p.fecha, moneda: p.moneda ?? 'MXN', tipo: p.tipo, monto: p.tipo === 'retiro' || p.tipo === 'gasto' || p.tipo === 'deposito_devuelto' ? -p.monto : p.monto, ref: o.op_id });
+    } else if (o.tipo === 'cash.cambio_usd' && propia(p.tienda, p.caja)) {
+      // Se confirmó en el corte que parte del cambio de una venta en dólares se entregó EN DÓLARES: esos dólares salieron del cajón y los pesos equivalentes se quedaron.
+      out.push({ ocurrio_en: o.ocurrio_en, fecha: p.fecha, moneda: 'USD', tipo: 'cambio_usd', monto: -p.usd, ref: o.op_id, tasa: p.tasa });
+      out.push({ ocurrio_en: o.ocurrio_en, fecha: p.fecha, moneda: 'MXN', tipo: 'cambio_usd', monto: p.pesos, ref: o.op_id });
     } else if (o.tipo === 'cash.ajuste_admin' && propia(p.tienda, p.caja)) {
       // Entrega o ajuste hecho por Administración: suma (entrega) o resta (salida) en pesos; no es venta ni retiro.
       out.push({ ocurrio_en: o.ocurrio_en, fecha: p.fecha, moneda: 'MXN', tipo: 'ajuste', monto: p.tipo === 'salida' ? -p.monto : p.monto, ref: o.op_id });

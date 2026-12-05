@@ -3237,7 +3237,7 @@ export class Caja {
   /** Efectivo de venta en el cajón hoy (sin fondo ni entradas), lo disponible por moneda y si ya toca un retiro. */
   estadoRetiro() {
     const fecha = fechaLocal(this.ctx.reloj.now());
-    const libro = movimientosCaja(this.opsDe('sale.confirmed', 'sale.cancelled', 'return.registered', 'cash.movement', 'cash.ajuste_admin'), this.tienda, this.caja).filter((m) => m.fecha === fecha);
+    const libro = movimientosCaja(this.opsDe('sale.confirmed', 'sale.cancelled', 'return.registered', 'cash.movement', 'cash.ajuste_admin', 'cash.cambio_usd'), this.tienda, this.caja).filter((m) => m.fecha === fecha);
     const tc = this.tipoCambio();
     const venta = efectivoDeVentaEnCaja(libro, tc?.tasa ?? null);
     const en = (moneda: 'MXN' | 'USD') => libro.filter((m) => m.moneda === moneda).reduce((a, m) => a + m.monto, 0);
@@ -3360,6 +3360,14 @@ export class Caja {
     this.emitir('cash.conteo', { tienda: this.tienda, caja: this.caja, moneda: d.moneda, denominaciones: d.denominaciones, total, usuario: d.usuario, fecha, ...(d.alcance && d.moneda === 'MXN' ? { alcance: d.alcance } : {}) });
     return { total };
   }
+  /** La cajera confirma que el cambio de alguna venta en dólares se dio parcialmente EN DÓLARES (los dólares que faltan = los pesos que sobran). Queda quién lo confirmó. */
+  confirmarCambioEnDolares(usuario: string) {
+    const fecha = fechaLocal(this.ctx.reloj.now());
+    const s = this.corteEnVivo(fecha).cambio_usd_sugerido;
+    if (!s) throw new ErrorDominio('SIN_DIFERENCIA_USD', 'los dólares que faltan y los pesos que sobran no coinciden con un cambio en dólares');
+    this.emitir('cash.cambio_usd', { tienda: this.tienda, caja: this.caja, fecha, usd: s.usd, pesos: s.pesos, tasa: s.tasa, usuario });
+    return s;
+  }
   registrarConteoUsd(d: { denominaciones: Record<string, number>; usuario: string }) {
     return this.registrarConteo({ moneda: 'USD', ...d });
   }
@@ -3379,7 +3387,7 @@ export class Caja {
    * `conocido` es false y no hay advertencia de cambio. Suma el libro de movimientos físicos del día.
    */
   efectivoMxnConocido(fecha = fechaLocal(this.ctx.reloj.now())): { conocido: boolean; disponible: number | null } {
-    const mov = movimientosCaja(this.opsDe('sale.confirmed', 'sale.cancelled', 'return.registered', 'cash.movement', 'cash.ajuste_admin'), this.tienda, this.caja).filter((m) => m.fecha === fecha && m.moneda === 'MXN');
+    const mov = movimientosCaja(this.opsDe('sale.confirmed', 'sale.cancelled', 'return.registered', 'cash.movement', 'cash.ajuste_admin', 'cash.cambio_usd'), this.tienda, this.caja).filter((m) => m.fecha === fecha && m.moneda === 'MXN');
     const conocido = mov.some((m) => m.tipo === 'fondo_inicial');
     return { conocido, disponible: conocido ? mov.reduce((a, m) => a + m.monto, 0) : null };
   }
@@ -3389,7 +3397,7 @@ export class Caja {
   }
   /** Corte "en vivo": se calcula SOLO con las operaciones de esta caja y refleja todo lo ocurrido hasta ahora. No se guarda. */
   corteEnVivo(fecha: string) {
-    const ops = this.opsDe('sale.confirmed', 'sale.cancelled', 'sale.voided', 'return.registered', 'cash.movement', 'cash.ajuste_admin', 'cash.conteo', 'cash.billete_rechazado', 'cash.cajon_abierto');
+    const ops = this.opsDe('sale.confirmed', 'sale.cancelled', 'sale.voided', 'return.registered', 'cash.movement', 'cash.ajuste_admin', 'cash.cambio_usd', 'cash.conteo', 'cash.billete_rechazado', 'cash.cajon_abierto');
     const propia = (t: string | null, c: number | null) => t === this.tienda && c === this.caja;
     const vs = [...ventas(ops).values()].filter((v) => propia(v.tienda, v.caja) && fechaLocal(v.ocurrio_en) === fecha);
     const confirmadas = vs.filter((v) => v.estado === 'confirmada');
@@ -3422,12 +3430,24 @@ export class Caja {
         contado: conteo ? (conteo.payload.total as number) : null,
         diferencia: conteo ? (conteo.payload.total as number) - comparable : null,
         alcance: (deVentas ? 'ventas' : conteo ? 'cajon' : null) as 'ventas' | 'cajon' | null,
-        desactualizado: conteo ? m.some((x) => x.ocurrio_en > conteo.ocurrio_en) : false,
+        desactualizado: conteo ? m.some((x) => x.tipo !== 'cambio_usd' && x.ocurrio_en > conteo.ocurrio_en) : false,
         conteo: conteo ? { denominaciones: conteo.payload.denominaciones as Record<string, number>, usuario: conteo.payload.usuario as string, ocurrio_en: conteo.ocurrio_en } : null,
       };
     };
     const mxn = porMoneda('MXN');
     const usd = porMoneda('USD');
+    // Cambio en dólares: si faltan dólares y sobran pesos por lo mismo (los dólares que faltan × el tipo de cambio ≈ los pesos que sobran, con $1 de margen),
+    // lo más probable es que a un cliente se le dio parte del cambio en dólares: la cajera lo confirma y los dos conteos cuadran.
+    const cambioUsdConfirmado = ops.filter((o) => o.tipo === 'cash.cambio_usd' && propia(o.payload.tienda, o.payload.caja) && o.payload.fecha === fecha).reduce((a, o) => ({ usd: a.usd + o.payload.usd, pesos: a.pesos + o.payload.pesos }), { usd: 0, pesos: 0 });
+    const cambioUsdSugerido = (() => {
+      if (usd.diferencia === null || usd.diferencia >= 0 || mxn.diferencia === null || mxn.diferencia <= 0) return null;
+      const faltan = -usd.diferencia;
+      const tasas = [...new Set(pagosUsdFisicos.map((p) => p.tasa).filter((x): x is number => !!x))];
+      const vigenteTasa = this.tipoCambio()?.tasa;
+      if (!tasas.length && vigenteTasa) tasas.push(vigenteTasa);
+      for (const tasa of tasas) if (Math.abs(mxn.diferencia - Math.round((faltan * tasa) / 10000)) <= 100) return { usd: faltan, pesos: mxn.diferencia, tasa };
+      return null;
+    })();
     const fondoDia = this.fondoDelDia(fecha);
     const refFondo = this.fondoReferencia(fecha);
     const usdRecibidos = usd.cobros;
@@ -3481,6 +3501,7 @@ export class Caja {
       usd_por_tasa: [...pagosUsdFisicos.reduce((m, p) => { const k = `${p.tasa}|${p.tasa_version}`; const a = m.get(k) ?? { tasa: p.tasa!, version: p.tasa_version!, usd: 0, equivalente: 0 }; a.usd += p.usd ?? 0; a.equivalente += p.equivalente ?? 0; return m.set(k, a); }, new Map<string, { tasa: number; version: number; usd: number; equivalente: number }>()).values()],
       tipo_cambio: (() => { const tc = this.tipoCambio(); return tc ? { tasa: tc.tasa, version: tc.version } : null; })(),
       pesos_recibidos_con_usd: pesosConUsd, cambio_mxn_con_usd: cambioConUsd,
+      cambio_usd_sugerido: cambioUsdSugerido, cambio_usd_confirmado: cambioUsdConfirmado.usd > 0 ? cambioUsdConfirmado : null,
       fondo_inicial_usd: usd.fondo, entradas_usd: usd.entradas, retiros_usd: usd.retiros, efectivo_usd_esperado: usd.esperado,
       conteo_usd: usd.conteo ? { contado: usd.contado!, denominaciones: usd.conteo.denominaciones, usuario: usd.conteo.usuario, ocurrio_en: usd.conteo.ocurrio_en } : null,
       diferencia_usd: usd.diferencia,

@@ -249,6 +249,12 @@ export class ServicioCaja {
     this.revisarFeria();
     return r;
   }
+  /** Confirma en el corte que parte del cambio de una venta en dólares se entregó en dólares. */
+  confirmarCambioDolares() {
+    const r = this.caja.confirmarCambioEnDolares(this.actor.usuario);
+    this.revisarFeria();
+    return r;
+  }
   registrarConteoUsd(denominaciones: Record<string, number>) {
     return this.registrarConteo('USD', denominaciones);
   }

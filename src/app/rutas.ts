@@ -90,6 +90,7 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'GET /api/arqueo': return ok(exigirCajero().estadoArqueo());
       case 'POST /api/arqueo': return ok(exigirCajero().registrarArqueo(b.denominaciones ?? {}, b.nota, b.clave === undefined ? undefined : String(b.clave)));
       case 'POST /api/cierre/fondo': return ok(exigirCajero().confirmarFondo(b.denominaciones ?? {}, b.nota));
+      case 'POST /api/efectivo/cambio-usd': return ok(exigirCajero().confirmarCambioDolares());
       case 'POST /api/efectivo/conteo-usd': return ok(exigirCajero().registrarConteoUsd(b.denominaciones ?? {}));
       case 'POST /api/efectivo/conteo': return ok(exigirCajero().registrarConteo(b.moneda === 'USD' ? 'USD' : 'MXN', b.denominaciones ?? {}, b.alcance === 'ventas' ? 'ventas' : undefined));
       case 'POST /api/efectivo/billete-rechazado': return ok(exigirCajero().billeteRechazado(Number(b.denominacion), b.motivo, b.nota, b.cantidad === undefined ? 1 : Number(b.cantidad)));
