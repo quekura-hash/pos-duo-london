@@ -11,7 +11,7 @@ export const MAX_TEXTO_MENSAJE = 600;
 /** Cuántos mensajes recientes se ven directo en la ventanita. */
 export const MENSAJES_VISIBLES = 3;
 
-export interface MensajeEnviado { mensaje_id: string; texto: string; por: string; ocurrio_en: string; tiendas: string[] }
+export interface MensajeEnviado { mensaje_id: string; texto: string; por: string; ocurrio_en: string; tiendas: string[]; retirado: { por: string; en: string } | null }
 export interface Lectura { cajera: string; en: string }
 export interface DestinoMensaje { tienda: string; caja: number; recibido_en: string | null; lecturas: Lectura[] }
 export interface MensajeConEstado extends MensajeEnviado { destinos: DestinoMensaje[] }
@@ -21,7 +21,9 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 /** Los mensajes enviados, del más reciente al más antiguo. */
 export function mensajesEnviados(ops: Op[]): MensajeEnviado[] {
   const m = new Map<string, MensajeEnviado>();
-  for (const o of ops) if (o.tipo === 'mensaje.enviado') m.set(o.payload.mensaje_id, { mensaje_id: o.payload.mensaje_id, texto: String(o.payload.texto ?? ''), por: String(o.payload.por ?? ''), ocurrio_en: o.ocurrio_en, tiendas: Array.isArray(o.payload.tiendas) ? o.payload.tiendas : [] });
+  for (const o of ops) if (o.tipo === 'mensaje.enviado') m.set(o.payload.mensaje_id, { mensaje_id: o.payload.mensaje_id, texto: String(o.payload.texto ?? ''), por: String(o.payload.por ?? ''), ocurrio_en: o.ocurrio_en, tiendas: Array.isArray(o.payload.tiendas) ? o.payload.tiendas : [], retirado: null });
+  // «Retirar»: el mensaje deja de verse en las cajas; en Administración queda marcado con quién y cuándo (el primero que lo retira).
+  for (const o of ops) if (o.tipo === 'mensaje.retirado') { const x = m.get(o.payload.mensaje_id); if (x && !x.retirado) x.retirado = { por: String(o.payload.por ?? ''), en: o.ocurrio_en }; }
   return [...m.values()].sort((a, b) => b.ocurrio_en.localeCompare(a.ocurrio_en));
 }
 
@@ -58,7 +60,7 @@ export function mensajesConEstado(ops: Op[], cajas: { tienda: string; caja: numb
 export function mensajesDeCaja(ops: Op[], tienda: string, caja: number, cajera: string, ahora: string) {
   const mios = new Set<string>();
   for (const o of ops) if (o.tipo === 'mensaje.leido' && o.payload.tienda === tienda && o.payload.caja === caja && norm(String(o.payload.cajera ?? '')) === norm(cajera)) mios.add(o.payload.mensaje_id);
-  const todos = mensajesEnviados(ops).filter((m) => m.tiendas.includes(tienda)).map((m) => ({ ...m, leido: mios.has(m.mensaje_id), vigente: vigenteEnVentanita(m, ahora) }));
+  const todos = mensajesEnviados(ops).filter((m) => m.tiendas.includes(tienda) && !m.retirado).map((m) => ({ ...m, leido: mios.has(m.mensaje_id), vigente: vigenteEnVentanita(m, ahora) }));
   const visibles = todos.filter((m) => m.vigente);
   return { mensajes: todos, visibles: visibles.slice(0, MENSAJES_VISIBLES), sin_leer: visibles.filter((m) => !m.leido).length };
 }

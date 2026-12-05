@@ -3078,10 +3078,14 @@ async function vistaMensajes() {
       <div id="msg-aviso" class="mensaje" role="status" aria-live="polite"></div></section>
     <section class="panel" style="margin-top:12px"><div class="filas" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Enviados</h2><button class="btn" type="button" id="msg-actualizar">${ico('refresh')}<span>Actualizar</span></button></div>
       <p class="nota">Cada mensaje muestra qué caja lo recibió y qué cajera lo leyó, con la hora.</p>
-      <div id="msg-enviados">${j.mensajes.map((m) => `<article class="msg-env" data-mensaje="${esc(m.mensaje_id)}"><header><b>${esc(fechaMensaje(m.ocurrio_en))} · ${esc(m.por)}</b><span class="msg-para">${esc(destinoMensaje(m.tiendas))}</span></header><p>${esc(m.texto)}</p><ul class="msg-estado">${m.destinos.map(estado).join('')}</ul></article>`).join('') || '<p class="nota">Todavía no ha enviado mensajes.</p>'}</div></section>`;
+      <div id="msg-enviados">${j.mensajes.map((m) => `<article class="msg-env${m.retirado ? ' retirado' : ''}" data-mensaje="${esc(m.mensaje_id)}"><header><b>${esc(fechaMensaje(m.ocurrio_en))} · ${esc(m.por)}</b><span class="msg-para">${esc(destinoMensaje(m.tiendas))}</span></header><p>${esc(m.texto)}</p>${m.retirado ? `<p class="msg-retirado">Retirado de las cajas por <b>${esc(m.retirado.por)}</b> (${esc(fechaMensaje(m.retirado.en))})</p>` : `<button class="btn msg-retirar" type="button" data-retirar="${esc(m.mensaje_id)}">${ico('x')}<span>Retirar de las cajas</span></button>`}<ul class="msg-estado">${m.destinos.map(estado).join('')}</ul></article>`).join('') || '<p class="nota">Todavía no ha enviado mensajes.</p>'}</div></section>`;
   const aviso = (t, tipo = 'error') => { const m = $('#msg-aviso'); m.className = `mensaje ${tipo}`; m.textContent = t; };
   $('#msg-texto').addEventListener('input', () => { $('#msg-contador').textContent = `${$('#msg-texto').value.length} / 600`; });
   $('#msg-actualizar').addEventListener('click', () => vistaMensajes());
+  for (const b of document.querySelectorAll('[data-retirar]')) b.addEventListener('click', async () => {
+    if (!confirm('¿Retirar este mensaje de las cajas? Dejará de verse en ellas; aquí queda registrado.')) return;
+    try { await api('/api/admin/mensajes/retirar', { mensaje_id: b.dataset.retirar }); await vistaMensajes(); } catch (e) { aviso(e.message); }
+  });
   $('#form-msg').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const dest = document.querySelector('input[name="msg-dest"]:checked').value;

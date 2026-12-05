@@ -171,6 +171,7 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'GET /api/admin/metas': return ok(exigirAdmin().metasAdmin());
       case 'POST /api/admin/metas': return ok(exigirAdmin().guardarMetas({ tiendas: b.tiendas, verde_pct: b.verde_pct === undefined ? undefined : Number(b.verde_pct), amarillo_pct: b.amarillo_pct === undefined ? undefined : Number(b.amarillo_pct) }));
       case 'GET /api/admin/mensajes': return ok(exigirAdmin().mensajesAdmin());
+      case 'POST /api/admin/mensajes/retirar': return ok(exigirAdmin().retirarMensaje(b.mensaje_id));
       case 'POST /api/admin/mensajes': return ok(exigirAdmin().enviarMensaje({ texto: b.texto, tiendas: b.tiendas }));
       case 'GET /api/admin/vip': return ok(exigirAdmin().vipAdmin());
       case 'POST /api/admin/vip': return ok(exigirAdmin().guardarVip({ id: b.id, nombre: b.nombre, telefono: b.telefono, pct: b.pct === undefined ? undefined : Number(b.pct), pct_reducido: b.pct_reducido === undefined ? undefined : (b.pct_reducido === null || b.pct_reducido === '' ? null : Number(b.pct_reducido)), activo: b.activo === undefined ? undefined : !!b.activo, vigente_hasta: b.vigente_hasta }));

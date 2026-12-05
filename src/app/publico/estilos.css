@@ -722,3 +722,7 @@ dialog.aviso-dolar::backdrop { background: rgba(15, 23, 42, .75); }
 .aviso-dolar .aviso-recuerda { margin: 18px 0; font-size: 20px; font-weight: 700; }
 .aviso-dolar #dolar-enterada { width: auto; font-size: 20px; padding: 14px 44px; margin: 0 auto; }
 .aviso-dolar .aviso-pie { margin-top: 12px; font-size: 12px; color: #64748b; }
+
+.msg-env.retirado { opacity: .7; }
+.msg-env .msg-retirado { color: var(--texto-2); font-size: 13px; margin: 0 0 6px; }
+.msg-env .msg-retirar { width: auto; margin: 0 0 8px; }

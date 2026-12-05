@@ -75,3 +75,21 @@ test('MS3 la caja de Windows y la de prueba (que traen su propia página) incluy
   const { readFileSync } = await import('node:fs');
   for (const f of ['scripts/construir-caja.mjs', 'scripts/construir-prueba.mjs']) assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /id="msg-barra"/, f);
 });
+
+test('MS4 retirar: la caja ya no lo ve; Administración lo conserva marcado con quién y cuándo', async (t) => {
+  const ctx = nuevoMundo(sqlite, politica());
+  const adm = await appAdmin(ctx);
+  const caja = await appCajero(ctx, 'DUO', 1, 'Ana');
+  t.after(async () => { await adm.cerrar(); await caja.cerrar(); ctx.limpiar(); });
+  await api(adm.url, '/api/admin/cajeros', { nombre: 'Lupe', clave: '4321' });
+  const env = (await api(adm.url, '/api/admin/mensajes', { texto: 'Mensaje de prueba', tiendas: ['DUO', 'LON'] })).json.mensajes[0];
+  for (let i = 0; i < 6; i++) ctx.m.pump();
+  await api(caja.url, '/api/login', { usuario: 'Lupe', clave: '4321' });
+  assert.equal((await api(caja.url, '/api/mensajes')).json.mensajes.length, 1);
+  assert.equal((await api(adm.url, '/api/admin/mensajes/retirar', { mensaje_id: 'no-existe' })).status, 409);
+  const r = (await api(adm.url, '/api/admin/mensajes/retirar', { mensaje_id: env.mensaje_id })).json.mensajes[0];
+  assert.deepEqual([r.mensaje_id, !!r.retirado, r.destinos.length > 0], [env.mensaje_id, true, true]);
+  for (let i = 0; i < 6; i++) ctx.m.pump();
+  const c = (await api(caja.url, '/api/mensajes')).json;
+  assert.deepEqual([c.mensajes.length, c.visibles.length, c.sin_leer], [0, 0, 0]);
+});
