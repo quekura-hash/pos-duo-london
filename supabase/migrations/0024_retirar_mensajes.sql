@@ -1,6 +1,6 @@
 -- LonDuo POS · migración 0024 · retirar mensajes de las cajas
 -- Qué cambia: `mensaje.retirado` (Administración) viaja a las cajas igual que `mensaje.enviado`, una caja no puede escribirlo, y el asistente sí.
--- Es idempotente. PENDIENTE de aplicar a producción.
+-- Es idempotente. Aplicada a producción.
 
 
 create or replace function pos.tipo_para_cajas(t text) returns boolean
