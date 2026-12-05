@@ -662,6 +662,7 @@ async function vistaVenta() {
         <div class="total"><span>TOTAL</span><b id="total">$0.00</b></div>
         <div class="mxn">MXN</div>
         <div class="total-usd" id="total-usd-bloque" hidden><b id="total-usd">US$0.00</b> <span>USD</span></div>
+        <div id="aviso-entre-cajas" class="mensaje aviso" role="status" hidden></div>
         <div class="formas" id="formas" role="group" aria-label="Forma de pago">
           <button class="btn forma" type="button" data-forma="efectivo" aria-pressed="true">${ico('cash', 'ico-lg')}<span>Efectivo</span></button>
           <button class="btn forma" type="button" data-forma="tarjeta" aria-pressed="false" ${metodos.includes('tarjeta') ? '' : 'disabled title="Esta caja no tiene terminal bancaria"'}>${ico('card', 'ico-lg')}<span>Tarjeta</span></button>
@@ -957,7 +958,10 @@ function pintarCarrito() {
   $('#dt-deposito').hidden = $('#dd-deposito').hidden = !(dp && dp.aplicado > 0);
   if (dp && dp.aplicado > 0) { $('#dd-deposito').textContent = `-${mxn(dp.aplicado)}`; $('#dt-deposito').title = `Depósito ${dp.folio}`; }
   $('#saldo-favor').hidden = !(cb && cb.saldo_favor > 0);
-  if (cb && cb.saldo_favor > 0) $('#saldo-favor-texto').innerHTML = `Saldo a favor de la clienta: <b id="saldo-favor-monto">${mxn(cb.saldo_favor)}</b>. Agregue más artículos o devuélvale el dinero.`;
+  $('#btn-devolver-dinero').style.display = cb?.entre_cajas ? 'none' : 'inline-flex'; // un cambio de otra caja nunca devuelve efectivo de este cajón
+  if (cb && cb.saldo_favor > 0) $('#saldo-favor-texto').innerHTML = cb.entre_cajas
+    ? `Este cambio es de una venta de la <b>Caja ${cb.entre_cajas}</b>: lo que se lleve debe costar igual o más (faltan <b id="saldo-favor-monto">${mxn(cb.saldo_favor)}</b>). Agregue más artículos o haga el cambio en la Caja ${cb.entre_cajas}.`
+    : `Saldo a favor de la clienta: <b id="saldo-favor-monto">${mxn(cb.saldo_favor)}</b>. Agregue más artículos o devuélvale el dinero.`;
   const cuerpo = $('#cuerpo');
   // Las piezas que regresa la clienta (cambio) van en negativo: son el crédito que se descuenta de lo que se lleva.
   const filasCambio = cb ? cb.lineas.map((l) => `
@@ -1003,7 +1007,26 @@ function pintarCarrito() {
     const ex = c.existencias?.[l.item_id];
     $('#existencias').innerHTML = `<span class="chip-stock propia" data-existencia="tienda">${ico('store')}Esta tienda: ${ex ? `${ex.saldo}${ex.verificada ? '' : ' (sin verificar)'}` : 'sin dato'}</span>${ex && ex.limbo !== null ? `<span class="chip-stock" data-existencia="limbo" title="Catálogo inicial: se vende en cualquier tienda y caja y se descuenta de El Limbo">${ico('box')}El Limbo: ${ex.limbo}</span>` : ''}<span class="chip-stock" data-existencia="otras" title="La existencia de otras tiendas y del almacén se muestra en una etapa posterior">${ico('box')}Otras tiendas y almacén: sin dato</span>`;
   }
+  soloTarjetaSiEntreCajas(c);
   recalcular();
+}
+/** Cambio de una venta de OTRA caja: la diferencia se paga solo con tarjeta (ni entra ni sale efectivo de este cajón). Sin diferencia no hay nada que pagar. */
+function soloTarjetaSiEntreCajas(c) {
+  const entre = c.cambio?.entre_cajas ?? null;
+  const aviso = $('#aviso-entre-cajas');
+  const bloquear = !!entre && c.lineas.length > 0 && c.total > 0;
+  if (aviso) {
+    aviso.hidden = !entre;
+    if (entre) aviso.innerHTML = c.total > 0
+      ? `Cambio de una venta de la <b>Caja ${entre}</b>: la diferencia de <b id="entre-cajas-monto">${mxn(c.total)}</b> se paga <b>solo con tarjeta</b>.`
+      : `Cambio de una venta de la <b>Caja ${entre}</b>: no hay diferencia que pagar. Si la clienta se lleva algo de más valor, la diferencia se paga con tarjeta.`;
+  }
+  for (const b of $('#formas').querySelectorAll('button[data-forma]')) {
+    if (bloquear && b.dataset.forma !== 'tarjeta') { if (!b.disabled) { b.disabled = true; b.dataset.bloqEntreCajas = '1'; } }
+    else if (b.dataset.bloqEntreCajas) { b.disabled = false; delete b.dataset.bloqEntreCajas; }
+  }
+  if (bloquear && S.forma !== 'tarjeta') elegirForma('tarjeta');
+  else if (entre && c.total === 0 && S.forma === 'tarjeta') elegirForma('efectivo');
 }
 
 /** Lo recibido en pesos y dólares frente al importe en MXN que debe liquidar este efectivo. */
@@ -2861,13 +2884,13 @@ async function vistaDevolucion() {
   const hoy = S.estado.fecha_local;
   $('#vista').innerHTML = `<div class="titulo-vista">${ico('undo')}<h1>Hacer cambio</h1></div>
     <section class="panel" aria-label="Buscar la venta">
-      <p class="nota" style="margin-top:0">Busque por fecha y hora, escaneando el artículo, o por folio. El cambio se hace <b>solo en la caja donde se vendió</b>; si la venta es de la otra caja se le indica cuál. Las piezas que regresa la clienta se descuentan en negativo de lo que se lleve, en la misma operación.</p>
+      <p class="nota" style="margin-top:0">Busque por fecha y hora, escaneando el artículo, o por ticket. El cambio se hace normalmente <b>en la caja donde se vendió</b>; si la venta es de la otra caja y la clienta pagará la diferencia con tarjeta, se puede hacer aquí. Las piezas que regresa la clienta se descuentan en negativo de lo que se lleve, en la misma operación.</p>
       <form id="form-buscar-venta" class="filtros" autocomplete="off">
         <label>Fecha <input type="date" id="bv-fecha" value="${hoy}" min="${minHistorialCaja()}" max="${hoy}"></label>
         <label>Desde <input type="time" id="bv-desde" value="00:00"></label>
         <label>Hasta <input type="time" id="bv-hasta" value="23:59"></label>
         <label>Artículo (escanee) <input id="bv-codigo" class="texto" style="padding:6px;border:1px solid var(--borde);border-radius:6px;background:var(--superficie)" spellcheck="false"></label>
-        <label>Folio <input id="bv-folio" placeholder="D2-000003" style="width:130px;padding:6px;border:1px solid var(--borde);border-radius:6px;background:var(--superficie)"></label>
+        <label>Ticket <input id="bv-folio" placeholder="D2-000003" style="width:130px;padding:6px;border:1px solid var(--borde);border-radius:6px;background:var(--superficie)"></label>
         <button class="btn btn-primario" type="submit" style="width:auto">${ico('search')}<span>Buscar venta</span></button>
         <button class="btn" type="button" id="bv-volver">${ico('cart')}<span>Volver a la venta</span></button>
       </form>
@@ -2893,15 +2916,23 @@ async function buscarVentasDev() {
     m.className = r.hub && !r.aviso ? 'mensaje' : 'mensaje aviso';
     m.textContent = r.aviso ? r.aviso : r.hub ? (r.articulo ? `Historial de ventas de ${r.articulo.descripcion} ${r.articulo.marca}.` : '') : 'Sin conexión con el hub: solo se muestran las ventas de esta caja.';
     $('#bv-resultados').innerHTML = r.resultados.length ? r.resultados.map((v) => ventaDevHtml(v)).join('') : '<div class="panel vacio" id="bv-vacio">No se encontró ninguna venta con esos datos.</div>';
-    for (const f of $('#bv-resultados').querySelectorAll('form[data-sale]')) f.addEventListener('submit', (ev) => { ev.preventDefault(); aceptarCambio(f); });
+    for (const f of $('#bv-resultados').querySelectorAll('form[data-sale], form[data-sale-otra]')) f.addEventListener('submit', (ev) => { ev.preventDefault(); aceptarCambio(f); });
   } catch (e) { m.className = 'mensaje error'; m.textContent = e.message; }
 }
 function ventaDevHtml(v) {
   const cab = `<div class="cab" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><b>${esc(v.codigo_ticket)}</b><span>${esc(fechaHora(v.ocurrio_en))}</span><span class="insignia">Caja ${v.caja}</span>${v.propia && v.total !== null ? `<span>Total ${mxn(v.total)}</span>` : ''}</div>`;
   if (!v.propia) {
+    // Venta de la otra caja de la tienda: sin importes ni pagos. Lo normal es hacer el cambio en esa caja; aquí solo si lo que se lleva cuesta igual o más y la diferencia se paga con tarjeta.
     return `<section class="panel" data-venta-ajena="${esc(v.sale_id)}" style="margin-top:12px">${cab}
-      <ul style="margin:8px 0">${v.lineas.map((l) => `<li>${esc(l.descripcion)} · ${l.qty} pza.</li>`).join('')}</ul>
-      <div class="mensaje aviso">Esta venta se hizo en la <b>Caja ${v.caja}</b>. La devolución se hace en esa caja.</div></section>`;
+      <div class="mensaje aviso" style="margin:8px 0">Esta venta se hizo en la <b>Caja ${v.caja}</b>. El cambio se hace en esa caja; solo si lo que se lleva la clienta cuesta <b>igual o más</b> y pagará la <b>diferencia con tarjeta</b>, puede hacerse aquí.</div>
+      <form data-sale-otra="${esc(v.sale_id)}" autocomplete="off">
+        <div class="tabla-cont"><table><thead><tr><th>Artículo</th><th class="num">Vendidas</th><th class="num">Cambiar</th></tr></thead><tbody>
+        ${v.lineas.map((l) => `<tr><td>${esc(l.descripcion)}${l.marca ? ` · ${esc(l.marca)}` : ''}${l.item_no ? ` · Item # ${esc(l.item_no)}` : ''}</td><td class="num">${l.qty}</td>
+          <td class="num">${l.tarjeta_regalo ? '<small>no se devuelve</small>' : `<input type="number" min="0" max="${l.qty}" value="0" data-linea="${esc(l.linea_id)}" style="width:64px;text-align:right;padding:4px;border:1px solid var(--borde);border-radius:6px;background:var(--superficie)" aria-label="Piezas a cambiar de ${esc(l.descripcion)}">`}</td></tr>`).join('')}</tbody></table></div>
+        <div class="filas" style="margin-top:10px;align-items:center"><span class="nota" style="flex:3;min-width:200px;margin:0">Aquí no se devuelve dinero: la diferencia se cobra con tarjeta y el cambio queda marcado como de la Caja ${v.caja}.</span>
+          <button class="btn btn-primario" type="submit" id="btn-cambio-otra-caja" style="width:auto;flex:1">${ico('card')}<span>Hacer el cambio aquí: el cliente pagará la diferencia con tarjeta</span></button></div>
+        <div class="mensaje" data-msg role="status"></div>
+      </form></section>`;
   }
   return `<section class="panel" data-venta-propia="${esc(v.sale_id)}" style="margin-top:12px">${cab}
     <form data-sale="${esc(v.sale_id)}" autocomplete="off">
@@ -2924,10 +2955,11 @@ async function aceptarCambio(form) {
   if (!datos) return;
   try {
     if (!S.cart) { const r = await api('/api/venta/actual', {}); S.cart = r.cart; S.carrito = r.carrito; }
-    const r = await api('/api/venta/cambio/iniciar', { cart: S.cart, sale_id: form.dataset.sale, renglones, clienta: datos.clienta, motivo: datos.motivo });
+    const otra = form.dataset.saleOtra;
+    const r = await api('/api/venta/cambio/iniciar', { cart: S.cart, sale_id: otra ?? form.dataset.sale, renglones, clienta: datos.clienta, motivo: datos.motivo, ...(otra ? { entre_cajas: true } : {}) });
     S.carrito = r.carrito; S.sel = null;
     await ir('venta');
-    msg('Cambio aceptado: las piezas quedaron en negativo. Escanee los artículos por los que cambia.');
+    msg(otra ? 'Cambio de la otra caja aceptado: las piezas quedaron en negativo. Escanee los artículos por los que cambia; la diferencia se paga con tarjeta.' : 'Cambio aceptado: las piezas quedaron en negativo. Escanee los artículos por los que cambia.');
   } catch (e) { m.className = 'mensaje error'; m.textContent = e.message; }
 }
 async function quitarCambio() {

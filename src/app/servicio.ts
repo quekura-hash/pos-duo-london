@@ -51,7 +51,7 @@ export interface VistaCarrito {
   /** Lo que se cobra ahora (ya sin el crédito del cambio; nunca negativo). */
   total: number;
   /** Cambio en curso: piezas que regresa la clienta (se muestran en negativo) y su crédito. `saldo_favor` es lo que sobra si el crédito supera la venta. */
-  cambio: { sale_id: string; folio_origen: number; credito: number; aplicado: number; saldo_favor: number; lineas: { linea_id: string; item_id: string; item_no: string | null; codigo: string; descripcion: string; marca: string; estilo: string; qty: number; precio_unit: number; importe: number }[] } | null;
+  cambio: { sale_id: string; folio_origen: number; entre_cajas: number | null; credito: number; aplicado: number; saldo_favor: number; lineas: { linea_id: string; item_id: string; item_no: string | null; codigo: string; descripcion: string; marca: string; estilo: string; qty: number; precio_unit: number; importe: number }[] } | null;
   /** Quién atendió esta venta (null = todavía no se elige; `id` null = «Autocompra»). */
   vendedora: { id: string | null; alias: string } | null;
   /** Promociones aplicadas y estado del cupón de esta venta. */
@@ -70,7 +70,9 @@ export interface VistaCarrito {
 /** Cambio de mercancía ligado a una venta: la devolución registrada junto con ella y la venta de la que regresó la mercancía. */
 function cambioDeVenta(ops: Op[], v: Venta): { dev: Devolucion; origen: Venta } | undefined {
   const dev = devoluciones(ops).find((d) => d.venta_cambio === v.sale_id);
-  const origen = dev ? ventas(ops).get(dev.sale_id) : undefined;
+  let origen = dev ? ventas(ops).get(dev.sale_id) : undefined;
+  // Cambio de una venta de OTRA caja: esa venta no está en la bitácora de esta caja; el resumen guardado en la devolución alcanza para el ticket.
+  if (dev && !origen && dev.origen_resumen) origen = { sale_id: dev.sale_id, estado: 'confirmada', cajero: '', total: 0, pagos: [], ...dev.origen_resumen } as unknown as Venta;
   return dev && origen ? { dev, origen } : undefined;
 }
 
@@ -520,7 +522,7 @@ export class ServicioCaja {
       deposito: this.caja.depositoDeCarrito(c),
       cambio: c.cambio ? (() => {
         const bruto = c.lineas.reduce((a, l) => a + l.importe, 0);
-        return { sale_id: c.cambio.sale_id, folio_origen: c.cambio.folio_origen, credito: c.cambio.credito, aplicado: Math.min(c.cambio.credito, bruto), saldo_favor: Math.max(0, c.cambio.credito - bruto), lineas: c.cambio.lineas };
+        return { sale_id: c.cambio.sale_id, folio_origen: c.cambio.folio_origen, entre_cajas: c.cambio.entre_cajas?.caja ?? null, credito: c.cambio.credito, aplicado: Math.min(c.cambio.credito, bruto), saldo_favor: Math.max(0, c.cambio.credito - bruto), lineas: c.cambio.lineas };
       })() : null,
       vendedora: c.vendedora ?? null,
       empleada: c.empleada ? { ...c.empleada, ...this.caja.configEmpleadas(), credito_disponible: this.caja.cuentaEmpleada(c.empleada.id).disponible, credito_limite: this.caja.cuentaEmpleada(c.empleada.id).limite, credito_saldo: this.caja.cuentaEmpleada(c.empleada.id).saldo, abonos_recientes: this.caja.abonosRecientes(c.empleada.id, 5) } : null,
@@ -887,9 +889,9 @@ export class ServicioCaja {
     return { carrito: this.vista(cartId) };
   }
   /** Cambio: las piezas que regresa la clienta quedan en negativo como crédito de ESTA venta. Sin clave; el dinero solo sale con «devolver dinero». */
-  iniciarCambio(cartId: string, saleId: string, renglones: { linea_id: string; qty: number }[], datos?: { clienta?: Partial<DatosClienta>; motivo?: string }) {
+  iniciarCambio(cartId: string, saleId: string, renglones: { linea_id: string; qty: number }[], datos?: { clienta?: Partial<DatosClienta>; motivo?: string }, entreCajas = false) {
     this.exigirVentaReciente(saleId);
-    this.caja.iniciarCambio(cartId, saleId, renglones, validarDatosClienta(datos));
+    this.caja.iniciarCambio(cartId, saleId, renglones, validarDatosClienta(datos), entreCajas);
     return { carrito: this.vista(cartId) };
   }
   quitarCambio(cartId: string) {

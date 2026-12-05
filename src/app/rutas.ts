@@ -119,7 +119,7 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'POST /api/folios/confirmar': return ok(exigirCajero().confirmarFolio({ siguiente: Number(b.siguiente), evidencia: { tipo: String(b.evidencia?.tipo ?? ''), referencia: String(b.evidencia?.referencia ?? '') }, sin_anclas: !!b.sin_anclas, autoriza: b.autoriza }));
       case 'GET /api/venta/vendedoras': return ok(exigirCajero().vendedoras());
       case 'POST /api/venta/vendedora': return ok(exigirCajero().asignarVendedora(b.cart, b.vendedora_id ?? null));
-      case 'POST /api/venta/cambio/iniciar': return ok(exigirCajero().iniciarCambio(b.cart, String(b.sale_id ?? ''), b.renglones ?? [], { clienta: b.clienta, motivo: b.motivo }));
+      case 'POST /api/venta/cambio/iniciar': return ok(exigirCajero().iniciarCambio(b.cart, String(b.sale_id ?? ''), b.renglones ?? [], { clienta: b.clienta, motivo: b.motivo }, b.entre_cajas === true));
       case 'POST /api/venta/cambio/quitar': return ok(exigirCajero().quitarCambio(b.cart));
       case 'GET /api/venta/autorizadores-efectivo': return ok(exigirCajero().autorizadoresEfectivo());
       case 'POST /api/venta/cambio/devolver-dinero': return ok(await exigirCajero().devolverEfectivoCambio(b.cart, b.autoriza));

@@ -1198,6 +1198,8 @@ export interface CambioEnCurso {
   /** Quién es la clienta y por qué se cambia (se capturan al aceptar el cambio; faltan en cambios iniciados antes de esta regla). */
   clienta?: { nombre: string; telefono: string };
   motivo?: string;
+  /** La venta original es de OTRA caja de la misma tienda: la diferencia se paga solo con tarjeta y nunca sale efectivo de este cajón. */
+  entre_cajas?: { tienda: string; caja: number };
 }
 
 interface Carrito {
@@ -2177,6 +2179,13 @@ export class Caja {
   private totalNeto(c: Carrito): number {
     return c.lineas.reduce((a, l) => a + l.importe, 0) - (c.cambio?.credito ?? 0) - this.depositoAplicado(c);
   }
+  /** Un cambio de una venta de OTRA caja: lo que la clienta debe de más se paga solo con tarjeta; si se lleva menos, el cambio se hace en la caja donde se vendió. */
+  private exigirSoloTarjeta(c: Carrito, pagos: Pago[]) {
+    const e = c.cambio?.entre_cajas;
+    if (!e) return;
+    if (this.totalNeto(c) < 0) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${e.caja}: lo que se lleve debe costar igual o más (aquí no se devuelve dinero). Agregue más artículos o haga el cambio en la Caja ${e.caja}`);
+    if (pagos.some((p) => p.metodo !== 'tarjeta')) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${e.caja}: la diferencia se paga solo con tarjeta`);
+  }
   private exigirSinCobroPendiente(c: Carrito) {
     if (!c.intent_id) return;
     const i = intentos(this.opsDe('card.intent', 'card.intent_resuelto')).get(c.intent_id);
@@ -2292,6 +2301,7 @@ export class Caja {
     if (previa) return ventas([previa]).get(cartId)!; // doble clic / reintento: misma venta, mismo folio
     const c = this.cartGet(cartId);
     this.exigirSinCobroPendiente(c);
+    if (c.cambio?.entre_cajas) this.exigirSoloTarjeta(c, pagos);
     if (this.totalNeto(c) < 0 && !opts.devolverEfectivo) throw new ErrorDominio('SALDO_A_FAVOR', 'la clienta tiene saldo a favor: se le entrega en efectivo con «No hay cambio posible, devolver dinero»');
     const hubOk = this.enlace.hubAlcanzable();
     if (!hubOk && this.ctx.politicas.P01_hub_no_disponible === 'bloquear_ventas_nuevas') {
@@ -2507,6 +2517,10 @@ export class Caja {
 
   /** Una sola transacción: folio + venta + movimientos + cola de salida. Todo o nada. */
   private confirmar(c: Carrito, pagos: Pago[], cajero: string, devolverEfectivo?: { monto: number; autorizo: string | null }): Venta {
+    if (c.cambio?.entre_cajas) {
+      if (devolverEfectivo) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', 'un cambio de una venta de otra caja no devuelve efectivo');
+      this.exigirSoloTarjeta(c, pagos);
+    }
     const total = c.lineas.reduce((a, l) => a + l.importe, 0);
     // El crédito del cambio liquida parte (o todo) el total como un pago más; el resto lo paga la clienta con los pagos recibidos.
     const credito = c.cambio ? Math.min(c.cambio.credito, total) : 0;
@@ -2701,6 +2715,7 @@ export class Caja {
       const total = this.totalNeto(c);
       const extra = r.efectivo_adicional ?? 0;
       const regalo = r.regalo?.monto ?? 0;
+      if (c.cambio?.entre_cajas && (extra > 0 || regalo > 0)) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${c.cambio.entre_cajas.caja}: la diferencia se paga solo con tarjeta`);
       if (i.importe + extra + regalo !== total) throw new ErrorDominio('PAGO_INVALIDO', 'tarjeta de regalo + tarjeta + efectivo no suman el total');
       const pagos: Pago[] = [{ metodo: 'tarjeta', monto: i.importe, ...(r.autorizacion ? { autorizacion: r.autorizacion } : { confirmada: true }), marca: r.marca, ultimos4: r.ultimos4 }];
       if (extra > 0) pagos.push({ metodo: 'efectivo', monto: extra, ...(r.recibido !== undefined && r.recibido >= extra ? { recibido: r.recibido, cambio: r.recibido - extra } : {}) });
@@ -2953,7 +2968,7 @@ export class Caja {
 
   // ── devoluciones ──
   /** Valida qué piezas de una venta se regresan y cuánto vale cada una (descuento incluido). Solo en la caja donde se vendió (P-03). */
-  private validarRenglonesDevolucion(d: { sale_id: string; renglones: { linea_id: string; qty: number }[]; ventaSnapshot?: Venta }) {
+  private validarRenglonesDevolucion(d: { sale_id: string; renglones: { linea_id: string; qty: number }[]; ventaSnapshot?: Venta; entreCajas?: boolean }) {
     const local = this.opsDe('sale.confirmed', 'sale.cancelled', 'return.registered');
     let venta = ventas(local).get(d.sale_id) ?? null;
     let verificacion = 'local';
@@ -2962,6 +2977,7 @@ export class Caja {
       verificacion = venta ? 'hub_o_central' : 'ninguna';
     }
     if (!venta) {
+      if (d.entreCajas) throw new ErrorDominio('DEVOLUCION_BLOQUEADA', 'no se pudo consultar la venta de la otra caja (sin conexión con el hub): haga el cambio en la caja donde se vendió');
       if (this.ctx.politicas.P03_devolucion_venta_no_local === 'bloquear' || !d.ventaSnapshot) {
         throw new ErrorDominio('DEVOLUCION_BLOQUEADA', 'la venta original no es consultable desde esta caja (P-03 en ensayo)');
       }
@@ -2970,7 +2986,8 @@ export class Caja {
     }
     if (venta.estado === 'cancelada') throw new ErrorDominio('DEVOLUCION_BLOQUEADA', 'venta cancelada');
     // P-03 (decidido): una devolución se hace SOLO en la caja donde se vendió; el ticket dice Caja 1 o Caja 2 para saber cuál.
-    if (venta.tienda !== this.tienda || venta.caja !== this.caja) {
+    // Excepción: un CAMBIO (no una devolución de dinero) de una venta de otra caja de la misma tienda, cuya diferencia se paga con tarjeta aquí.
+    if (venta.tienda !== this.tienda || (venta.caja !== this.caja && !d.entreCajas)) {
       throw new ErrorDominio('DEVOLUCION_OTRA_CAJA', `esa venta se hizo en ${venta.tienda === this.tienda ? '' : `${venta.tienda}, `}la Caja ${venta.caja}: la devolución se hace en esa caja`, { tienda: venta.tienda, caja: venta.caja });
     }
     if (venta.lineas.some((l) => d.renglones.some((r) => r.linea_id === l.linea_id) && l.tarjeta_regalo)) {
@@ -3049,12 +3066,13 @@ export class Caja {
 
   // ── cambios: las piezas que regresa la clienta quedan como crédito (en negativo) dentro de una venta nueva ──
   /** Empieza un cambio en esta venta: valida las piezas y deja su importe como crédito. No mueve inventario ni dinero hasta cobrar. */
-  iniciarCambio(cartId: string, saleId: string, renglones: { linea_id: string; qty: number }[], datos?: { clienta: { nombre: string; telefono: string }; motivo: string }): CambioEnCurso {
+  iniciarCambio(cartId: string, saleId: string, renglones: { linea_id: string; qty: number }[], datos?: { clienta: { nombre: string; telefono: string }; motivo: string }, entreCajas = false): CambioEnCurso {
     const c = this.cartGet(cartId);
     this.exigirAbierto(c); this.exigirSinCobroPendiente(c);
     if (c.cambio) throw new ErrorDominio('CAMBIO_YA_INICIADO', 'esta venta ya lleva un cambio: termínelo o quítelo antes de empezar otro');
     if (!renglones.length) throw new ErrorDominio('DATOS_REQUERIDOS', 'indique cuántas piezas se cambian');
-    const r = this.validarRenglonesDevolucion({ sale_id: saleId, renglones });
+    const r = this.validarRenglonesDevolucion({ sale_id: saleId, renglones, entreCajas });
+    const deOtraCaja = r.venta.caja !== this.caja;
     c.cambio = {
       sale_id: saleId, folio_origen: r.venta.folio, renglones: renglones.map((x) => ({ linea_id: x.linea_id, qty: x.qty })), credito: r.importe,
       lineas: r.lineas.map((dl) => {
@@ -3062,6 +3080,7 @@ export class Caja {
         return { linea_id: l.linea_id, item_id: l.item_id, item_no: l.item_no, codigo: l.codigo, descripcion: l.descripcion, marca: l.marca, estilo: l.estilo, qty: dl.qty, precio_unit: l.precio_unit, importe: dl.importe };
       }),
       ...(datos ? { clienta: datos.clienta, motivo: datos.motivo } : {}),
+      ...(deOtraCaja ? { entre_cajas: { tienda: r.venta.tienda, caja: r.venta.caja } } : {}),
     };
     this.repo.tx(() => { this.repo.kvSet(`cart:${cartId}`, c); });
     return c.cambio;
@@ -3079,7 +3098,7 @@ export class Caja {
   private registrarDevolucionDeCambio(c: Carrito, cajero: string, ventaCambioId: string | null, devolverEfectivo?: { monto: number; autorizo: string | null }): Devolucion {
     const cambio = c.cambio!;
     const id = `cambio-${c.id}`;
-    const r = this.validarRenglonesDevolucion({ sale_id: cambio.sale_id, renglones: cambio.renglones });
+    const r = this.validarRenglonesDevolucion({ sale_id: cambio.sale_id, renglones: cambio.renglones, entreCajas: !!cambio.entre_cajas });
     if (r.importe !== cambio.credito) throw new ErrorDominio('CAMBIO_DESACTUALIZADO', 'las piezas del cambio ya se devolvieron en otra operación: empiece el cambio de nuevo');
     const efectivo = devolverEfectivo?.monto ?? 0;
     // Con ticket de venta nuevo, la devolución NO consume folio (todo el cambio va en el folio de la venta); sin ticket (solo se regresa dinero) sí lleva el suyo.
@@ -3088,7 +3107,9 @@ export class Caja {
       devolucion_id: id, sale_id: cambio.sale_id, tienda: this.tienda, caja: this.caja, folio,
       tienda_origen: r.venta.tienda, caja_origen: r.venta.caja, folio_origen: r.venta.folio,
       lineas: r.lineas, importe: r.importe, reembolsos: efectivo > 0 ? [{ metodo: 'efectivo', monto: efectivo }] : [],
-      motivo: 'cambio', cajero, verificacion: r.verificacion, por_cambio: true, ...(ventaCambioId ? { venta_cambio: ventaCambioId, folio_unico: true } : {}),
+      motivo: 'cambio', cajero, verificacion: r.verificacion, por_cambio: true,
+      // Cambio de una venta de otra caja: esta caja no tiene esa venta en su bitácora, así que el ticket se arma con un resumen de lo que regresó (sin pagos de la otra caja).
+      ...(cambio.entre_cajas ? { entre_cajas: true, origen_resumen: { tienda: r.venta.tienda, caja: r.venta.caja, folio: r.venta.folio, ...(r.venta.serie ? { serie: r.venta.serie } : {}), ocurrio_en: r.venta.ocurrio_en, lineas: r.venta.lineas.filter((l) => r.lineas.some((x) => x.linea_id === l.linea_id)) } } : {}), ...(ventaCambioId ? { venta_cambio: ventaCambioId, folio_unico: true } : {}),
       ...(cambio.clienta ? { clienta: cambio.clienta } : {}), ...(cambio.motivo ? { motivo_cambio: cambio.motivo } : {}),
       ...(devolverEfectivo?.autorizo ? { autorizado_por: devolverEfectivo.autorizo } : {}),
     }, `ret:${id}`);
@@ -3108,6 +3129,7 @@ export class Caja {
     const c = this.cartGet(cartId);
     this.exigirAbierto(c); this.exigirSinCobroPendiente(c);
     if (!c.cambio) throw new ErrorDominio('SIN_CAMBIO', 'esta venta no lleva un cambio');
+    if (c.cambio.entre_cajas) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${c.cambio.entre_cajas.caja}: aquí no se devuelve dinero. Lo que se lleve debe costar igual o más, o haga el cambio en la Caja ${c.cambio.entre_cajas.caja}`);
     const neto = this.totalNeto(c);
     if (neto >= 0) throw new ErrorDominio('SIN_SALDO_A_FAVOR', 'la clienta no tiene saldo a favor: se cobra la diferencia');
     const autorizo = this.verificarAutorizador(cajero, autoriza, true);

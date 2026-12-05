@@ -118,6 +118,8 @@ export interface CambioTicket {
   recibido: number;
   /** Diferencia final: total de lo nuevo − lo recibido. Positiva = la clienta paga; negativa = se le devuelve. */
   neto: number;
+  /** La venta original es de otra caja de la tienda («Caja 2»). */
+  entre_cajas?: string;
   /** Dinero que sale de la tienda por la diferencia a favor de la clienta (solo si se autorizó). */
   reembolsos: Devolucion['reembolsos'];
   autorizado_por?: string;
@@ -205,6 +207,7 @@ export function construirTicket(v: Venta, cfg: NegocioCfg = NEGOCIOS[v.tienda]!,
 function cambioDeTicket(v: Venta, dev: Devolucion, origen: Venta, negocios: Record<string, NegocioCfg>): CambioTicket {
   return {
     origen: codigoTicket(origen.tienda, origen.caja, origen.folio, negocios, origen.serie),
+    ...(origen.tienda === v.tienda && origen.caja !== v.caja ? { entre_cajas: `Caja ${origen.caja}` } : {}),
     recibidas: dev.lineas.map((dl) => {
       const l = origen.lineas.find((x) => x.linea_id === dl.linea_id)!;
       return { qty: dl.qty, descripcion: l.descripcion, marca: l.marca, estilo: l.estilo, item_no: l.item_no, codigo: l.codigo, precio_unit: l.precio_unit, importe: dl.importe };
@@ -335,7 +338,9 @@ function armarTicket(t: Ticket): string[] {
       L.push(...renglonArticulo({ ...r, tarjeta_regalo: false }, c));
       L.push(...renglonIdentificacion({ ...r, tarjeta_regalo: false }, -r.importe, c, false));
     }
-    L.push(`Venta original: ${t.cambio.origen}`, regla);
+    L.push(`Venta original: ${t.cambio.origen}`);
+    if (t.cambio.entre_cajas) L.push(...envolver(`Cambio entre cajas: venta de la ${t.cambio.entre_cajas}`, c));
+    L.push(regla);
     L.push(t.cambio.neto >= 0 ? dos('TOTAL A PAGAR', formatoMXN(t.cambio.neto), c) : dos('DIFERENCIA A DEVOLVER', formatoMXN(-t.cambio.neto), c));
   } else L.push(regla, dos('TOTAL', formatoMXN(t.total), c));
   for (const r of t.cambio?.reembolsos ?? []) L.push(dos(textoReembolso(r), formatoMXN(r.monto), c));

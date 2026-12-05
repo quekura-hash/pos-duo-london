@@ -1,4 +1,4 @@
-import type { Articulo, Op, Venta } from './tipos.ts';
+import type { Articulo, Linea, Op, Venta } from './tipos.ts';
 import { aplicarOpDepto, copiarBase, type Departamento } from './departamentos.ts';
 import { fechaLocal } from './util.ts';
 import { nombreClave } from './supervisores.ts';
@@ -111,6 +111,9 @@ export interface Devolucion {
   motivo: string;
   cajero: string;
   folio_origen: number;
+  /** Tienda y caja de la venta original (la devolución se registra en la caja que la hace). */
+  tienda_origen?: string;
+  caja_origen?: number;
   /** Cambio: las piezas se usaron como crédito de otra venta (`venta_cambio`); `reembolsos` solo trae el saldo entregado en efectivo. */
   por_cambio?: boolean;
   venta_cambio?: string;
@@ -118,6 +121,9 @@ export interface Devolucion {
   /** Cambios: quién es la clienta y por qué se cambia (se piden al aceptar el cambio). */
   clienta?: { nombre: string; telefono: string };
   motivo_cambio?: string;
+  /** Cambio hecho en otra caja de la tienda que la de la venta original; `origen_resumen` = lo necesario de esa venta para el ticket (las piezas que regresaron). */
+  entre_cajas?: boolean;
+  origen_resumen?: { tienda: string; caja: number; folio: number; serie?: 'CR'; ocurrio_en: string; lineas: Linea[] };
 }
 
 /**
