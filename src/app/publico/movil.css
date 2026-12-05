@@ -203,6 +203,11 @@
   .menu-cab-txt { flex: 1; min-width: 0; } .menu-cab-txt h2 { margin: 0; font-size: 20px; color: #fff; } .menu-cab-txt p { margin: 2px 0 0; font-size: 13px; color: var(--marino-texto-2); }
   .menu-lapiz { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 48px; height: 48px; padding: 0; border: 1.5px solid rgba(45, 212, 191, .7); border-radius: 14px; background: transparent; color: var(--marino-texto); cursor: pointer; } .menu-lapiz .ico { width: 24px; height: 24px; }
   .menu-rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  /* Seis columnas de a dos: la última fila, si queda incompleta, se centra (simétrica). */
+  .menu-rejilla:not(.pers-rejilla) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .menu-rejilla:not(.pers-rejilla) .menu-tile { grid-column: span 2; }
+  .menu-rejilla:not(.pers-rejilla) .menu-tile:last-child:nth-child(3n+1) { grid-column: 3 / span 2; }
+  .menu-rejilla:not(.pers-rejilla) .menu-tile:nth-last-child(2):nth-child(3n+1) { grid-column: 2 / span 2; }
   .menu-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 62px; padding: 6px 4px; border: 1px solid rgba(159, 179, 200, .28); border-radius: 16px; background: rgba(255, 255, 255, .04); color: var(--marino-texto); font: inherit; font-size: 14px; line-height: 1.12; text-align: center; cursor: pointer; }
   .menu-tile .ico { width: 24px; height: 24px; flex: none; } .menu-tile span { overflow-wrap: anywhere; }
   .menu-tile[aria-current="page"] { border-color: transparent; background: #2dd4bf; color: #04201e; font-weight: 800; box-shadow: 0 0 16px rgba(45, 212, 191, .45); }

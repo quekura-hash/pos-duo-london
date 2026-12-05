@@ -380,7 +380,7 @@ function pintarHojaIsla() {
     hoja.innerHTML = `<div class="hoja-asa" aria-hidden="true"></div>
       <div class="menu-cab">${ico('rejilla', 'menu-cab-ico')}<div class="menu-cab-txt"><h2 id="menu-titulo">Menú de navegación</h2><p>Accede a todas las secciones de LonDuo POS</p></div>
         <button type="button" class="menu-lapiz" id="menu-lapiz" aria-label="Personalizar accesos rápidos" title="Personalizar accesos rápidos">${ico('pencil')}</button></div>
-      <div class="menu-rejilla" role="list">${items.map((v) => `<button type="button" class="menu-tile" role="listitem" data-vista="${v}" ${act === v ? 'aria-current="page"' : ''}>${ico(NAV[v][1])}<span>${NAV[v][0]}</span></button>`).join('')}</div>`;
+      <div class="menu-rejilla" role="list">${items.filter((v) => items.length <= 6 || (v !== acc.izq && v !== acc.der)).map((v) => `<button type="button" class="menu-tile" role="listitem" data-vista="${v}" ${act === v ? 'aria-current="page"' : ''}>${ico(NAV[v][1])}<span>${NAV[v][0]}</span></button>`).join('')}</div>`;
     for (const b of hoja.querySelectorAll('button[data-vista]')) b.addEventListener('click', () => irDesdeIsla(b.dataset.vista));
     $('#menu-lapiz').addEventListener('click', () => { isla.modo = 'personalizar'; isla.lado = 'izq'; pintarHojaIsla(); $('#menu-hoja .slot-isla')?.focus(); });
     return;
