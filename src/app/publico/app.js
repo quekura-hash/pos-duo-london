@@ -1230,6 +1230,7 @@ function efectivoPorCobrar() {
 const MOTIVOS_EFECTIVO_INUSUAL = {
   cambio_grande: 'El cambio a dar es mayor a $1,000.',
   monto_extrano: 'Es un monto poco común para pagar en efectivo. ¿No será el número de autorización de una tarjeta?',
+  mas_del_doble: 'Se recibe el doble o más de lo que se cobra en un monto poco común. ¿No será el número de autorización de una tarjeta?',
   dolares_con_centavos: 'Los dólares solo se reciben en billetes enteros.',
 };
 /** Aviso antes de cobrar un efectivo que se ve raro: la cajera lo corrige o lo confirma como correcto. Devuelve true solo si confirma. */

@@ -15,6 +15,9 @@ test('EI1 la regla: avisa del cambio de más de $1,000 y del monto poco común; 
   const r = (aplicar: number, pesos: number, usd?: number, equivalente?: number) => revisarEfectivo({ aplicar: c(aplicar), pesos: c(pesos), usd: usd === undefined ? 0 : c(usd), equivalente: equivalente === undefined ? 0 : c(equivalente) });
   // el caso real: el número de autorización escrito en «Pesos recibidos»
   assert.deepEqual([r(4818, 5531).inusual, r(4818, 5531).motivos, r(4818, 5531).cambio], [true, ['monto_extrano'], c(713)]);
+  // el caso de la caja 1 (D1-053766): $1,209 por $549 deja $660 de cambio «redondo», pero es el doble o más con un monto no redondo
+  assert.deepEqual([r(549, 1209).inusual, r(549, 1209).motivos, r(549, 1209).cambio], [true, ['mas_del_doble'], c(660)]);
+  assert.equal(r(549, 1000).inusual, false, 'un billete redondo no se marca');
   // normales: justo, billete redondo, monedas para recibir cambio redondo, diferencia pequeña
   for (const [aplicar, recibido] of [[4818, 4818], [4818, 5000], [4818, 5018], [1299, 1319], [4818, 4825], [899, 1000], [120, 500], [4818, 4830]] as const) assert.equal(r(aplicar, recibido).inusual, false, `${aplicar} con ${recibido}`);
   // cambio de más de $1,000 (aunque el monto sea redondo)
