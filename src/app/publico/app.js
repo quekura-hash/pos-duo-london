@@ -3320,7 +3320,12 @@ async function vistaRetiro() {
         <tr><th scope="row">Total en pesos</th><td class="num" data-campo="equivalente"><b>${mxn(hoyOk)}</b></td></tr>
       </tbody></table>
       <div class="mensaje ${e.avisar ? 'aviso' : ''}" id="ret-aviso" role="status">${e.avisar ? 'Ya toca un retiro.' : ''}</div></section>
-    <section class="panel" style="margin-top:12px"><h2 style="margin-top:0">Billetes que se retiran</h2>
+    <section class="panel" id="ret-abrir" style="margin-top:12px"><h2 style="margin-top:0">1. Abrir la caja</h2>
+      <p class="nota" style="margin-top:0">Primero se abre la caja para tomar los billetes; la apertura queda registrada como «Retiro de efectivo». Después se cuentan aquí.</p>
+      ${e.pide_clave ? `<div class="campo" style="max-width:260px"><label for="ret-clave">Su clave (${esc(S.sesion.usuario ?? '')}) para abrir la caja y confirmar el retiro</label><input id="ret-clave" type="text" data-pin inputmode="numeric" autocomplete="off" placeholder="••••"></div>` : ''}
+      <div class="mensaje" id="ret-abrir-msg" role="status" aria-live="polite"></div>
+      <button class="btn btn-primario" id="btn-abrir-retiro" type="button" style="width:auto">${ico('cash')}<span>Abrir caja y empezar retiro</span></button></section>
+    <section class="panel" id="ret-conteo" style="margin-top:12px;opacity:.55"><h2 style="margin-top:0">2. Billetes que se retiran</h2>
       <p class="nota" style="margin-top:0">Tome billetes grandes y dólares hasta completar al menos <b>${mxn(e.minimo)}</b> (o su equivalente en dólares). No tiene que ser exactamente ${mxn(e.umbral)}.</p>
       <div class="filas" style="align-items:flex-start;gap:24px;flex-wrap:wrap">
         <table id="ret-tabla-mxn"><thead><tr><th>Pesos</th><th class="num">Cantidad</th><th class="num">Importe</th></tr></thead><tbody>
@@ -3329,7 +3334,6 @@ async function vistaRetiro() {
         ${e.billetes.usd.map((d) => `<tr><td>${nomUsd(d)}</td><td class="num"><input type="number" min="0" step="1" class="ret-usd" data-den="${d}" aria-label="Billetes de ${nomUsd(d)}" style="width:80px;text-align:right"></td><td class="num" data-sub="usd-${d}">${usd(0)}</td></tr>`).join('')}</tbody></table>
       </div>
       <dl class="calc-usd"><dt>Pesos</dt><dd id="ret-t-mxn">${mxn(0)}</dd><dt>Dólares</dt><dd id="ret-t-usd">${usd(0)}</dd><dt>Total a retirar (MXN)</dt><dd id="ret-total"><b>${mxn(0)}</b></dd></dl>
-      ${e.pide_clave ? `<div class="campo" style="max-width:260px"><label for="ret-clave">Su clave (${esc(S.sesion.usuario ?? '')}) para confirmar el retiro</label><input id="ret-clave" type="text" data-pin inputmode="numeric" autocomplete="off" placeholder="••••"></div>` : ''}
       <div class="mensaje" id="ret-estado" role="status" aria-live="polite"></div>
       <button class="btn btn-primario" id="btn-retirar" type="button" disabled>${ico('printer')}<span>Registrar retiro e imprimir</span></button></section>
     <section class="panel" style="margin-top:12px"><h2 style="margin-top:0">Retiros de hoy</h2>
@@ -3359,6 +3363,23 @@ async function vistaRetiro() {
     $('#btn-retirar').disabled = !ok;
   };
   for (const el of document.querySelectorAll('.ret-mxn, .ret-usd, #ret-clave')) el.addEventListener('input', pintar);
+  // Los billetes se cuentan después de abrir la caja: hasta entonces la tabla está bloqueada.
+  const conteo = () => [...document.querySelectorAll('.ret-mxn, .ret-usd')];
+  for (const el of conteo()) el.disabled = true;
+  const empezar = () => { for (const el of conteo()) el.disabled = false; $('#ret-conteo').style.opacity = ''; $('#btn-abrir-retiro').disabled = true; conteo()[0]?.focus(); };
+  $('#btn-abrir-retiro').addEventListener('click', async () => {
+    const m = $('#ret-abrir-msg');
+    if (e.pide_clave && !$('#ret-clave').value) { m.className = 'mensaje error'; m.textContent = 'Teclee su clave para abrir la caja.'; marcarCampoFalta($('#ret-clave')); $('#ret-clave').focus(); return; }
+    $('#btn-abrir-retiro').disabled = true;
+    try {
+      await api('/api/caja/abrir', { motivo: 'Retiro de efectivo', ...(e.pide_clave ? { clave: $('#ret-clave').value } : {}) });
+      m.className = 'mensaje ok'; m.textContent = 'Caja abierta (queda registrado). Tome los billetes y cuéntelos abajo.';
+      empezar();
+    } catch (err) {
+      if (/no se pudo abrir la caja/i.test(err.message)) { m.className = 'mensaje aviso'; m.textContent = `${err.message}. Ábrala a mano y cuente los billetes abajo.`; empezar(); }
+      else { m.className = 'mensaje error'; m.textContent = err.message; $('#btn-abrir-retiro').disabled = false; if ($('#ret-clave')) { $('#ret-clave').value = ''; $('#ret-clave').focus(); } }
+    }
+  });
   $('#btn-retirar').addEventListener('click', async () => {
     const { mx, us } = leer();
     $('#btn-retirar').disabled = true;

@@ -37,13 +37,13 @@ porAlmacen('Retiro de efectivo de la caja', (alm) => {
     assert.equal(s.svc.estadoRetiro().venta.mxn, 988900 + 89900 + 89900);
   });
 
-  it('RT2 retiro con billetes grandes: mínimo $8,000, descuenta del corte, imprime sus datos, reintento idempotente y folio consecutivo', async (t) => {
+  it('RT2 retiro con billetes grandes: mínimo $7,000, descuenta del corte, imprime sus datos, reintento idempotente y folio consecutivo', async (t) => {
     const ctx = nuevo(t);
     const s = servicioDe(ctx, 'DUO', 1, 'Ana');
     s.svc.caja.movimientoEfectivo('fondo_inicial', 200000, 'MXN');
     await vender(s, 12); // $10,788 de venta
     const mil = '100000';
-    await assert.rejects(() => s.svc.registrarRetiro({ retiro_id: 'r0', mxn: { [mil]: 7 } }), { codigo: 'RETIRO_INSUFICIENTE' });
+    await assert.rejects(() => s.svc.registrarRetiro({ retiro_id: 'r0', mxn: { [mil]: 6 } }), { codigo: 'RETIRO_INSUFICIENTE' });
     await assert.rejects(() => s.svc.registrarRetiro({ retiro_id: 'r0', mxn: { '10000': 90 } }), { codigo: 'RETIRO_INVALIDO' }); // $100 no es billete grande
     await assert.rejects(() => s.svc.registrarRetiro({ retiro_id: 'r0', mxn: { [mil]: 14 } }), { codigo: 'RETIRO_EXCEDE_EFECTIVO' });
     assert.equal(s.svc.estadoRetiro().retiros.length, 0, 'los rechazos no registran nada');
@@ -75,7 +75,7 @@ porAlmacen('Retiro de efectivo de la caja', (alm) => {
     assert.equal(s.svc.estadoRetiro().retiros.length, 1);
   });
 
-  it('RT3 los dólares cuentan con su equivalente: pesos + dólares hasta completar $8,000', async (t) => {
+  it('RT3 los dólares cuentan con su equivalente: pesos + dólares hasta completar $7,000', async (t) => {
     const ctx = nuevo(t);
     const s = servicioDe(ctx, 'DUO', 1, 'Ana');
     // venta de $2,696.99 pagada con US$200 (= $3,600) y cambio en pesos
@@ -84,7 +84,7 @@ porAlmacen('Retiro de efectivo de la caja', (alm) => {
     const e = s.svc.estadoRetiro();
     assert.equal(e.venta.usd, 20000);
     assert.ok(e.venta.equivalente > 0);
-    // US$100 × 2 = $3,600 + $5,000 en pesos = $8,600 ≥ $8,000
+    // US$100 × 2 = $3,600 + $5,000 en pesos = $8,600 ≥ $7,000
     const r = await s.svc.registrarRetiro({ retiro_id: 'u1', mxn: { '50000': 10 }, usd: { '100': 2 } });
     assert.deepEqual([r.retiro.usd.total, r.retiro.mxn.total, r.retiro.tasa, r.retiro.equivalente_mxn], [20000, 500000, TASA, 500000 + 360000]);
     assert.match(r.ticket_texto, /2 x US\$100\.00\s+US\$200\.00/);
@@ -93,7 +93,7 @@ porAlmacen('Retiro de efectivo de la caja', (alm) => {
     assert.deepEqual([corte.retiros, corte.retiros_usd], [500000, 20000]);
     // solo dólares tampoco alcanzan sin llegar al mínimo
     await assert.rejects(() => s.svc.registrarRetiro({ retiro_id: 'u2', usd: { '1': 1 } }), { codigo: 'RETIRO_INSUFICIENTE' });
-    assert.equal(MINIMO_RETIRO, 800000);
+    assert.equal(MINIMO_RETIRO, 700000);
   });
 
   it('RT4 el ticket de retiro sale con los datos de la tienda y la caja', async (t) => {

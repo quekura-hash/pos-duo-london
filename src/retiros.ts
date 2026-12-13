@@ -4,8 +4,8 @@ import type { MovimientoCaja } from './proyecciones.ts';
 
 /** Decisión del propietario: con $10,000 de efectivo de VENTA en la caja (sin contar el fondo) el sistema avisa que toca un retiro. */
 export const UMBRAL_AVISO_RETIRO = 1_000_000;
-/** El retiro no tiene que ser exacto: se toman los billetes grandes y los dólares hasta completar al menos $8,000 (o su equivalente en dólares). */
-export const MINIMO_RETIRO = 800_000;
+/** El retiro no tiene que ser exacto: se toman los billetes grandes y los dólares hasta completar al menos $7,000 (o su equivalente en dólares). */
+export const MINIMO_RETIRO = 700_000;
 /** Billetes de pesos que se retiran (centavos): $1,000, $500 y $200. ALTERNATIVA DE ENSAYO: «billetes grandes» está por confirmar con el propietario. */
 export const BILLETES_RETIRO_MXN = [100000, 50000, 20000] as const;
 /** Todos los billetes de dólar se pueden retirar. */

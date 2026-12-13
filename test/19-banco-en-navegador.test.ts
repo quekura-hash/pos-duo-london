@@ -995,10 +995,16 @@ describe('[navegador real] Versión de prueba en una sola página (motor en memo
     await page.screenshot({ path: join(RAIZ, 'docs', 'capturas', '45-aviso-retiro.png') });
     await page.click('#ret-aviso-despues');
     assert.equal(await page.locator('#dlg-retiro-aviso[open]').count(), 0);
-    // retiro: no alcanza con $7,000; con $8,500 sí
+    // retiro: primero se abre la caja (la tabla de billetes está bloqueada); no alcanza con $6,000; con $8,500 sí
     await page.click('#nav button[data-vista="retiro"]');
     await page.waitForSelector('#ret-tabla-mxn');
-    await page.fill('.ret-mxn[data-den="100000"]', '7');
+    assert.equal(await page.isDisabled('.ret-mxn[data-den="100000"]'), true, 'los billetes se cuentan después de abrir la caja');
+    assert.match((await page.textContent('#btn-abrir-retiro'))!, /Abrir caja y empezar retiro/);
+    await page.screenshot({ path: join(RAIZ, 'docs', 'capturas', '46a-retiro-abrir-caja.png') });
+    await page.click('#btn-abrir-retiro');
+    await page.waitForFunction(() => /Caja abierta/.test(document.querySelector('#ret-abrir-msg')!.textContent!));
+    assert.equal(await page.isDisabled('.ret-mxn[data-den="100000"]'), false);
+    await page.fill('.ret-mxn[data-den="100000"]', '6');
     assert.equal(await page.isDisabled('#btn-retirar'), true);
     assert.match((await page.textContent('#ret-estado'))!, /Faltan \$1,000\.00/);
     await page.fill('.ret-mxn[data-den="100000"]', '8');
@@ -1316,12 +1322,17 @@ describe('[navegador real] Versión de prueba en una sola página (motor en memo
     // retiro: pide SU clave
     await page.click('#nav button[data-vista="retiro"]');
     await page.waitForSelector('#ret-clave');
-    await page.fill('.ret-mxn[data-den="100000"]', '8');
-    assert.equal(await page.isDisabled('#btn-retirar'), true, 'sin clave no se puede retirar');
+    await page.click('#btn-abrir-retiro');
+    await page.waitForFunction(() => /Teclee su clave/.test(document.querySelector('#ret-abrir-msg')!.textContent!));
     await page.fill('#ret-clave', '8765'); // la de Rosa no vale a nombre de Lupe
-    await page.click('#btn-retirar');
-    await page.waitForFunction(() => /no es correcta/.test(document.querySelector('#ret-estado')!.textContent!));
+    await page.click('#btn-abrir-retiro');
+    await page.waitForFunction(() => /no es correcta/.test(document.querySelector('#ret-abrir-msg')!.textContent!));
+    assert.equal(await page.isDisabled('.ret-mxn[data-den="100000"]'), true, 'con una clave equivocada no se abre ni se cuenta');
     await page.fill('#ret-clave', '4321');
+    await page.click('#btn-abrir-retiro');
+    await page.waitForFunction(() => /Caja abierta/.test(document.querySelector('#ret-abrir-msg')!.textContent!));
+    await page.fill('.ret-mxn[data-den="100000"]', '8');
+    assert.equal(await page.isDisabled('#btn-retirar'), false);
     await page.click('#btn-retirar');
     await page.waitForSelector('#dlg-retiro-ticket[open]');
     await page.click('#ret-tk-cerrar');
