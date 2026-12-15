@@ -1,6 +1,6 @@
 import { aplicarOpDepto, copiarBase, type Departamento } from './departamentos.ts';
 import { CAMPOS_TIENDA, CONFIG_SESION_INICIAL, type ConfigSesion, type DatosTienda } from './proyecciones.ts';
-import { aplicarPermiso, aplicarTarjeta, type PerdidaDocumental, type TarjetaRegalo, type TipoCambio } from './proyecciones.ts';
+import { aplicarPermiso, aplicarTarjeta, buscarTarjeta, type PerdidaDocumental, type TarjetaRegalo, type TipoCambio } from './proyecciones.ts';
 import type { Repo } from './repo.ts';
 import type { Promocion } from './promociones.ts';
 import type { ReglaRecompensa } from './recompensas.ts';
@@ -345,9 +345,9 @@ export class Indice {
     this.actualizar();
     return [...this.permisos].map(([usuario, s]) => ({ usuario, permisos: [...s] })).filter((x) => x.permisos.length);
   }
-  tarjeta(codigo: string): TarjetaRegalo | undefined {
+  tarjeta(codigo: string, tienda?: string): TarjetaRegalo | undefined {
     this.actualizar();
-    return this.tarjetas.get(codigo);
+    return buscarTarjeta(this.tarjetas, codigo, tienda);
   }
   tarjetasTodas(): TarjetaRegalo[] {
     this.actualizar();

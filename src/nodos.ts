@@ -228,7 +228,7 @@ export class Hub {
     for (const t of tarjetas) porTarjeta.set(t.codigo, (porTarjeta.get(t.codigo) ?? 0) + t.monto);
     for (const [codigo, monto] of porTarjeta) {
       const apartado = abiertas.reduce((a, r) => a + (r.tarjetas ?? []).filter((t) => t.codigo === codigo).reduce((b, t) => b + t.monto, 0), 0);
-      const tj = this.idx.tarjeta(codigo);
+      const tj = this.idx.tarjeta(codigo, this.tienda);
       if (tj && Date.parse(tj.vigente_hasta) <= ahora) vencidas.push(codigo);
       else if ((tj?.saldo ?? 0) - apartado < monto) sinSaldo.push(codigo);
     }
@@ -2214,11 +2214,11 @@ export class Caja {
   }
   /** Vista local del saldo (puede ir atrasada respecto a otra tienda; con hub, el hub es quien concede). */
   saldoTarjeta(codigo: string): number | null {
-    const t = this.idx.tarjeta(codigo.trim());
+    const t = this.idx.tarjeta(codigo.trim(), this.tienda);
     return t ? t.saldo : null;
   }
   tarjetaRegalo(codigo: string): TarjetaRegalo | null {
-    return this.idx.tarjeta(codigo.trim()) ?? null;
+    return this.idx.tarjeta(codigo.trim(), this.tienda) ?? null;
   }
   tarjetasRegaloTodas(): TarjetaRegalo[] {
     return this.idx.tarjetasTodas();
@@ -2240,11 +2240,11 @@ export class Caja {
     const codigo = String(d.codigo ?? '').trim();
     const id = d.ref ?? uuid();
     const previa = this.repo.getOp(`sale:${id}`);
-    if (previa) return { venta: ventas([previa]).get(id)!, tarjeta: this.idx.tarjeta(codigo)! }; // doble clic: misma venta, mismo folio
+    if (previa) return { venta: ventas([previa]).get(id)!, tarjeta: this.idx.tarjeta(codigo, this.tienda)! }; // doble clic: misma venta, mismo folio
     if (!codigo) throw new ErrorDominio('DATOS_REQUERIDOS', 'falta el código de la tarjeta');
     if (!Number.isInteger(d.monto) || d.monto <= 0) throw new ErrorDominio('PAGO_INVALIDO', 'el monto es un entero positivo en centavos');
-    const existente = this.idx.tarjeta(codigo);
-    if (tipo === 'alta' && existente) throw new ErrorDominio('TARJETA_EXISTE', `la tarjeta ${codigo} ya está dada de alta`);
+    const existente = this.idx.tarjeta(codigo, this.tienda);
+    if (tipo === 'alta' && existente && existente.tienda === this.tienda) throw new ErrorDominio('TARJETA_EXISTE', `la tarjeta ${codigo} ya está dada de alta`);
     if (tipo === 'recarga' && !existente) throw new ErrorDominio('TARJETA_INEXISTENTE', `la tarjeta ${codigo} no está dada de alta (o aún no llega a esta caja)`);
     const conTarjeta = d.pago === 'tarjeta';
     if (d.pago !== undefined && d.pago !== 'efectivo' && d.pago !== 'tarjeta') throw new ErrorDominio('PAGO_INVALIDO', 'la tarjeta de regalo se paga en efectivo o con tarjeta bancaria');
@@ -2264,7 +2264,7 @@ export class Caja {
       const venta = conTarjeta
         ? this.cobrarConTarjetaManual(id, { autorizacion, ...(d.marca ? { marca: d.marca } : {}), ...(d.ultimos4 ? { ultimos4: d.ultimos4 } : {}) }, d.cajero ?? 'cajero')
         : this.cobrar(id, [{ metodo: 'efectivo', monto: d.monto, recibido, cambio: recibido - d.monto }], d.cajero ?? 'cajero');
-      return { venta, tarjeta: this.idx.tarjeta(codigo)! };
+      return { venta, tarjeta: this.idx.tarjeta(codigo, this.tienda)! };
     } catch (e) {
       this.repo.kvSet(`cart:${id}`, { id, lineas: [linea], estado: 'descartado' } satisfies Carrito); // no queda como "venta en curso"
       throw e;
@@ -2279,7 +2279,7 @@ export class Caja {
     const previa = this.repo.getOp(`sale:${cartId}`);
     if (previa) return ventas([previa]).get(cartId)!;
     const cod = codigo.trim();
-    const t = this.idx.tarjeta(cod);
+    const t = this.idx.tarjeta(cod, this.tienda);
     if (!t) throw new ErrorDominio('TARJETA_INEXISTENTE', `la tarjeta ${cod} no está dada de alta`);
     const c = this.cartGet(cartId);
     const total = this.totalNeto(c);
@@ -2376,7 +2376,7 @@ export class Caja {
   /** Sin hub: solo se puede validar contra lo que esta caja conoce (limitación documentada; ver P-01). */
   private exigirSaldoLocal(tarjetas: TarjetaApartada[]) {
     for (const t of tarjetas) {
-      const s = this.idx.tarjeta(t.codigo);
+      const s = this.idx.tarjeta(t.codigo, this.tienda);
       if (!s) throw new ErrorDominio('TARJETA_INEXISTENTE', `la tarjeta ${t.codigo} no está dada de alta en esta caja`);
       if (Date.parse(s.vigente_hasta) <= Date.parse(this.ctx.reloj.now())) throw new ErrorDominio('TARJETA_VENCIDA', `la tarjeta ${t.codigo} venció el ${s.vigente_hasta.slice(0, 10)}`);
       if (s.saldo < t.monto) throw new ErrorDominio('SALDO_INSUFICIENTE', `la tarjeta ${t.codigo} tiene saldo ${s.saldo / 100}`, { saldo: s.saldo });
@@ -2669,7 +2669,7 @@ export class Caja {
     if (d.regalo?.trim()) {
       if (!this.cfg.metodos.includes('tarjeta_regalo')) throw new ErrorDominio('PAGO_NO_PERMITIDO', `la caja ${this.id} no maneja tarjetas de regalo`);
       const cod = d.regalo.trim();
-      const t = this.idx.tarjeta(cod);
+      const t = this.idx.tarjeta(cod, this.tienda);
       if (!t) throw new ErrorDominio('TARJETA_INEXISTENTE', `la tarjeta ${cod} no está dada de alta`);
       if (Date.parse(t.vigente_hasta) <= Date.parse(this.ctx.reloj.now())) throw new ErrorDominio('TARJETA_VENCIDA', `la tarjeta ${cod} venció el ${t.vigente_hasta.slice(0, 10)}`);
       if (t.saldo <= 0) throw new ErrorDominio('SALDO_INSUFICIENTE', `la tarjeta ${cod} no tiene saldo`, { saldo: 0 });

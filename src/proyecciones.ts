@@ -295,17 +295,29 @@ export function sumarMeses(iso: string, n: number): string {
   return d.toISOString();
 }
 
+/**
+ * Una tarjeta se identifica por su código DENTRO de la tienda que la emitió: dos tiendas pueden haber entregado el mismo código (cada una con su saldo)
+ * y no deben pisarse. La primera en llegar queda bajo `codigo`; la de otra tienda con el mismo código queda bajo `TIENDA#codigo`.
+ */
+export function buscarTarjeta(m: Map<string, TarjetaRegalo>, codigo: string, tienda?: string): TarjetaRegalo | undefined {
+  const t = m.get(codigo);
+  if (!tienda || !t || t.tienda === tienda) return t;
+  return m.get(`${tienda}#${codigo}`) ?? t;
+}
+
 export function aplicarTarjeta(m: Map<string, TarjetaRegalo>, o: { tipo: string; op_id: string; payload: any; ocurrio_en: string }) {
   const p = o.payload;
   // La caja graba el vencimiento en cada alta o recarga (según la vigencia que fijó Administración); sin él, 12 meses. `giftcard.config` no cambia tarjetas ya emitidas.
   const vence = () => (typeof p.vigente_hasta === 'string' ? p.vigente_hasta : sumarMeses(o.ocurrio_en, MESES_VIGENCIA_TARJETA));
   if (o.tipo === 'giftcard.config') return;
   if (o.tipo === 'giftcard.emitida') {
-    const t = m.get(p.codigo);
+    const primera = m.get(p.codigo);
+    const llave = primera && primera.tienda !== p.tienda ? `${p.tienda}#${p.codigo}` : p.codigo;
+    const t = m.get(llave);
     if (t) t.duplicadas.push({ op_id: o.op_id, tienda: p.tienda, caja: p.caja, monto: p.monto });
-    else m.set(p.codigo, { codigo: p.codigo, emitido: p.monto, recargado: 0, usado: 0, reintegrado: 0, saldo: p.monto, tienda: p.tienda, caja: p.caja, cajero: p.cajero, ocurrio_en: o.ocurrio_en, vigente_hasta: vence(), duplicadas: [] });
+    else m.set(llave, { codigo: p.codigo, emitido: p.monto, recargado: 0, usado: 0, reintegrado: 0, saldo: p.monto, tienda: p.tienda, caja: p.caja, cajero: p.cajero, ocurrio_en: o.ocurrio_en, vigente_hasta: vence(), duplicadas: [] });
   } else if (o.tipo === 'giftcard.uso' || o.tipo === 'giftcard.reintegro' || o.tipo === 'giftcard.recarga') {
-    const t = m.get(p.codigo);
+    const t = buscarTarjeta(m, p.codigo, p.tienda);
     if (!t) return;
     if (o.tipo === 'giftcard.uso') t.usado += p.monto;
     else if (o.tipo === 'giftcard.reintegro') t.reintegrado += p.monto;

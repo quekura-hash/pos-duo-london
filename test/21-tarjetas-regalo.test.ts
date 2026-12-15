@@ -164,6 +164,25 @@ porAlmacen('Tarjetas de regalo: alta, cobro, cancelación, arbitraje y conflicto
     }
   });
 
+  it('TR8b el mismo código en dos tiendas son dos tarjetas: cada una con su saldo, sin pisarse', (t) => {
+    const { m, items, limpiar } = nuevoMundo(alm, politica({ P23_tarjeta_regalo_entre_tiendas: 'compartida' }));
+    t.after(limpiar);
+    m.caja('DUO', 1).altaTarjetaRegalo({ codigo: 'REPE', monto: 80000 });
+    m.pump(); m.pump(); m.pump();
+    // London ve la de DÚO (política compartida) pero puede dar de alta la suya con el mismo código
+    m.caja('LON', 1).altaTarjetaRegalo({ codigo: 'REPE', monto: 200000 });
+    m.pump(); m.pump(); m.pump();
+    assert.equal(m.caja('LON', 1).saldoTarjeta('REPE'), 200000);
+    assert.equal(m.caja('DUO', 1).saldoTarjeta('REPE'), 80000);
+    const { caja, cart } = carrito(m, items, 'LON', 1);
+    const v = caja.cobrarConTarjetaRegalo(cart, 'REPE', undefined);
+    assert.equal(v.pagos[0]!.tarjeta, 'REPE');
+    m.pump(); m.pump(); m.pump();
+    assert.equal(m.caja('DUO', 1).saldoTarjeta('REPE'), 80000, 'el uso en London no toca la de DÚO');
+    const lib = [...tarjetasRegalo(m.central.repo.ops()).values()].filter((x) => x.codigo === 'REPE');
+    assert.deepEqual(lib.map((x) => [x.tienda, x.emitido, x.duplicadas.length]).sort(), [['DUO', 80000, 0], ['LON', 200000, 0]]);
+  });
+
   it('TR9 P-25 (decidido): la Caja 2 no maneja tarjetas de regalo (ni alta ni pago) y tampoco tarjeta bancaria', (t) => {
     const { m, items, limpiar } = nuevoMundo(alm, politica());
     t.after(limpiar);
@@ -178,7 +197,7 @@ porAlmacen('Tarjetas de regalo: alta, cobro, cancelación, arbitraje y conflicto
     assert.equal(c2.cobrarEfectivo(cart, MASCADA).estado, 'confirmada', 'en efectivo sí');
   });
 
-  it('TR10 conflictos: el mismo código dado de alta en dos tiendas aisladas se señala; dos cajas sin hub que gastan lo mismo sobregiran y se señala', (t) => {
+  it('TR10 conflictos: el mismo código en dos tiendas aisladas son dos tarjetas sin pisarse; dos cajas sin hub que gastan lo mismo sobregiran y se señala', (t) => {
     const { m, items, limpiar } = nuevoMundo(alm, politica({ P01_hub_no_disponible: 'vender_autonomo_con_aviso', P23_tarjeta_regalo_entre_tiendas: 'compartida' }));
     t.after(limpiar);
     m.cortarInternet('DUO'); m.cortarInternet('LON');
@@ -187,11 +206,9 @@ porAlmacen('Tarjetas de regalo: alta, cobro, cancelación, arbitraje y conflicto
     m.restablecerInternet('DUO'); m.restablecerInternet('LON');
     for (let i = 0; i < 4; i++) m.pump();
     const inc = detectar(m.central.repo.ops());
-    const dup = inc.find((i) => i.tipo === 'tarjeta_regalo_duplicada');
-    assert.ok(dup, 'alta repetida señalada');
-    const t0 = tarjetasRegalo(m.central.repo.ops()).get('DUP')!;
-    assert.equal(t0.duplicadas.length, 1);
-    assert.equal(t0.saldo, t0.emitido, 'la alta repetida NO suma saldo: no se inventa dinero');
+    assert.equal(inc.find((i) => i.tipo === 'tarjeta_regalo_duplicada'), undefined, 'el mismo código en dos tiendas son dos tarjetas distintas, no un duplicado');
+    const dups = [...tarjetasRegalo(m.central.repo.ops()).values()].filter((x) => x.codigo === 'DUP');
+    assert.deepEqual(dups.map((x) => [x.tienda, x.emitido, x.saldo]).sort(), [['DUO', 10000, 10000], ['LON', 99900, 99900]], 'cada tienda conserva su saldo');
     // con la tarjeta compartida entre tiendas e internet caído, cada tienda ve el saldo que conoce y lo puede gastar: el conflicto aparece después como sobregiro
     m.caja('DUO', 1).altaTarjetaRegalo({ codigo: 'DOBLE', monto: MASCADA });
     for (let i = 0; i < 4; i++) m.pump();
