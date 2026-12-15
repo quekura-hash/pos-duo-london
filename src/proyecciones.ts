@@ -299,10 +299,11 @@ export function sumarMeses(iso: string, n: number): string {
  * Una tarjeta se identifica por su código DENTRO de la tienda que la emitió: dos tiendas pueden haber entregado el mismo código (cada una con su saldo)
  * y no deben pisarse. La primera en llegar queda bajo `codigo`; la de otra tienda con el mismo código queda bajo `TIENDA#codigo`.
  */
-export function buscarTarjeta(m: Map<string, TarjetaRegalo>, codigo: string, tienda?: string): TarjetaRegalo | undefined {
+export function buscarTarjeta(m: Map<string, TarjetaRegalo>, codigo: string, tienda?: string, otraTienda = true): TarjetaRegalo | undefined {
   const t = m.get(codigo);
   if (!tienda || !t || t.tienda === tienda) return t;
-  return m.get(`${tienda}#${codigo}`) ?? t;
+  // La de otra tienda solo cuenta si la política deja que valga en las dos (`otraTienda`); si no, esa tienda no la tiene.
+  return m.get(`${tienda}#${codigo}`) ?? (otraTienda ? t : undefined);
 }
 
 export function aplicarTarjeta(m: Map<string, TarjetaRegalo>, o: { tipo: string; op_id: string; payload: any; ocurrio_en: string }) {

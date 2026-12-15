@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { detectar } from '../src/incidencias.ts';
-import { tarjetasRegalo } from '../src/proyecciones.ts';
+import { aplicarTarjeta, buscarTarjeta, tarjetasRegalo } from '../src/proyecciones.ts';
 import { construirTicket, renderTicketDevolucionTexto, renderTicketTexto } from '../src/ticket.ts';
 import { devoluciones, ventas } from '../src/proyecciones.ts';
 import { nuevoMundo, politica, porAlmacen } from './ayudas/comun.ts';
@@ -174,6 +174,11 @@ porAlmacen('Tarjetas de regalo: alta, cobro, cancelación, arbitraje y conflicto
     m.pump(); m.pump(); m.pump();
     assert.equal(m.caja('LON', 1).saldoTarjeta('REPE'), 200000);
     assert.equal(m.caja('DUO', 1).saldoTarjeta('REPE'), 80000);
+    // sin la política compartida, ninguna tienda ve la tarjeta de la otra aunque el libro las tenga
+    const ops = m.central.repo.ops();
+    const sol = (cod: string, tienda: string) => { const mm = new Map(); for (const o of ops) if (o.tipo.startsWith('giftcard.')) aplicarTarjeta(mm, o); return buscarTarjeta(mm, cod, tienda, false); };
+    assert.equal(sol('REPE', 'LON')?.saldo, 200000);
+    assert.equal(sol('REPE', 'DUO')?.saldo, 80000);
     const { caja, cart } = carrito(m, items, 'LON', 1);
     const v = caja.cobrarConTarjetaRegalo(cart, 'REPE', undefined);
     assert.equal(v.pagos[0]!.tarjeta, 'REPE');

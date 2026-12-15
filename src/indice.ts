@@ -345,9 +345,9 @@ export class Indice {
     this.actualizar();
     return [...this.permisos].map(([usuario, s]) => ({ usuario, permisos: [...s] })).filter((x) => x.permisos.length);
   }
-  tarjeta(codigo: string, tienda?: string): TarjetaRegalo | undefined {
+  tarjeta(codigo: string, tienda?: string, otraTienda = true): TarjetaRegalo | undefined {
     this.actualizar();
-    return buscarTarjeta(this.tarjetas, codigo, tienda);
+    return buscarTarjeta(this.tarjetas, codigo, tienda, otraTienda);
   }
   tarjetasTodas(): TarjetaRegalo[] {
     this.actualizar();
