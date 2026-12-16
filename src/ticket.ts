@@ -246,24 +246,42 @@ export function construirTicketRegalo(v: Venta, cfg: NegocioCfg = NEGOCIOS[v.tie
   const lineas = base.lineas.filter((l) => !l.tarjeta_regalo);
   return lineas.length ? { ...base, lineas, pagos: [], total: 0, regalo: true } : null;
 }
-function renderTicketRegaloTexto(t: Ticket): string {
+/** Marco con «TICKET DE REGALO» de `ancho` columnas (3 renglones de alto). Solo ASCII, para que salga igual en cualquier impresora. */
+const TITULO_REGALO = 'TICKET DE REGALO';
+function marcoRegalo(ancho: number): string[] {
+  const dentro = Math.max(TITULO_REGALO.length, ancho - 2);
+  const borde = `+${'='.repeat(dentro)}+`;
+  const fila = (x: string) => { const izq = Math.floor((dentro - x.length) / 2); return `|${' '.repeat(izq)}${x}${' '.repeat(dentro - izq - x.length)}|`; };
+  return [borde, fila(''), fila(TITULO_REGALO), fila(''), borde];
+}
+/** El ticket de regalo NO lleva fecha, folio ni artículos: solo la tienda, el rótulo enmarcado, teléfono, política y el código de barras de la compra. */
+function armarTicketRegalo(t: Ticket, anchoMarco: number): { antes: string[]; marco: string[]; despues: string[] } {
   const c = t.columnas;
   const regla = '-'.repeat(c);
-  const L: string[] = [centrar(t.negocio, c)];
-  for (const x of t.encabezado) L.push(...envolver(x, c).map((y) => centrar(y, c)));
-  L.push(centrar(`Tienda ${t.tienda} - Caja ${t.caja}`, c), '', centrar('*** TICKET DE REGALO ***', c), '');
-  L.push(`Fecha de compra: ${t.fecha}`, `Compra: ${t.codigo_ticket}`, regla);
-  for (const l of t.lineas) {
-    L.push(...renglonArticulo(l, c));
-    const id = [l.item_no ? `#${l.item_no}` : '', l.codigo].filter(Boolean).join(' ');
-    if (id) L.push(id);
-  }
-  L.push(regla, ...envolver('Para cambios presente este ticket.', c).map((x) => centrar(x, c)));
-  if (t.telefono) L.push('', centrar(`TELÉFONO ${t.telefono}`, c));
-  if (t.leyendas.length) L.push('');
-  for (const leyenda of t.leyendas) L.push(...envolver(leyenda, c).map((x) => centrar(x, c)));
-  L.push(regla, centrar(t.codigo_ticket, c));
-  return L.join('\n') + '\n';
+  const antes: string[] = [centrar(t.negocio, c)];
+  for (const x of t.encabezado) antes.push(...envolver(x, c).map((y) => centrar(y, c)));
+  antes.push(centrar(`Tienda ${t.tienda} - Caja ${t.caja}`, c), '');
+  const despues: string[] = [''];
+  if (t.telefono) despues.push(centrar(`TELÉFONO ${t.telefono}`, c));
+  if (t.leyendas.length) despues.push('');
+  for (const leyenda of t.leyendas) despues.push(...envolver(leyenda, c).map((x) => centrar(x, c)));
+  despues.push(regla, centrar(t.codigo_ticket, c));
+  return { antes, marco: marcoRegalo(anchoMarco), despues };
+}
+function renderTicketRegaloTexto(t: Ticket): string {
+  const c = t.columnas;
+  const { antes, marco, despues } = armarTicketRegalo(t, c);
+  return [...antes, ...marco, ...despues].join('\n') + '\n';
+}
+/** ESC/POS del ticket de regalo: el marco va en doble tamaño y negritas (cabe si el papel tiene al menos 36 columnas); si no, en tamaño normal. */
+function escPosTicketRegalo(t: Ticket): number[] {
+  const grande = t.columnas >= 36;
+  const { antes, marco, despues } = armarTicketRegalo(t, grande ? Math.floor(t.columnas / 2) : t.columnas);
+  const b: number[] = [...aCP858(antes.join('\n')), 0x0a];
+  if (grande) b.push(0x1b, 0x61, 1, 0x1b, 0x45, 1, 0x1d, 0x21, 0x11, ...aCP858(marco.join('\n')), 0x0a, 0x1d, 0x21, 0x00, 0x1b, 0x45, 0, 0x1b, 0x61, 0);
+  else b.push(...aCP858(marco.join('\n')), 0x0a);
+  b.push(...aCP858(despues.join('\n')), 0x0a);
+  return b;
 }
 
 /** Envuelve con sangría francesa: los renglones siguientes empiezan bajo el texto, no bajo la cantidad. */
@@ -497,7 +515,7 @@ export function renderTicketEscPos(t: Ticket, opts: { abrirCajon?: boolean; logo
   b.push(0x1b, 0x74, 19); // ESC t 19: página de códigos PC858 (acentos del español)
   if (opts.abrirCajon) b.push(0x1b, 0x70, 0x00, 25, 250); // ESC p: pulso al cajón
   if (opts.logo) b.push(...rasterEscPos(opts.logo, opts.logoRelleno ? t.columnas * 12 : 0)); // logo de la tienda arriba, centrado (GS v 0); letra A = 12 puntos por columna
-  if (t.regalo) b.push(...aCP858(renderTicketTexto({ ...t, recompensas: undefined }).replace(/\n$/, '')), 0x0a);
+  if (t.regalo) b.push(...escPosTicketRegalo(t));
   else {
     // Los avisos (vestido de noche, venta final) salen centrados, en negritas y en doble tamaño; el resto del ticket, normal.
     let normal: string[] = [];

@@ -752,10 +752,9 @@ describe('[navegador real] Versión de prueba en una sola página (motor en memo
     await page.click('#btn-ticket-regalo');
     await page.waitForSelector('#ticket-regalo-texto');
     const regalo = (await page.textContent('#ticket-regalo-texto'))!;
-    assert.match(regalo, /\*\*\* TICKET DE REGALO \*\*\*/);
-    assert.match(regalo, /^1 JEANS LEVIS 726-$/m);
-    assert.match(regalo, /^Compra: D1-000001$/m);
-    assert.doesNotMatch(regalo, /\$|TOTAL|Efectivo/);
+    assert.match(regalo, /^\|\s+TICKET DE REGALO\s+\|$/m);
+    assert.match(regalo, /^\s+D1-000001$/m);
+    assert.doesNotMatch(regalo, /\$|TOTAL|Efectivo|JEANS|Compra:/);
     assert.equal(await page.$eval('#dlg-regalo #logo-ticket', (i) => (i as HTMLImageElement).naturalWidth > 100), true, 'lleva el logo');
     await page.screenshot({ path: join(RAIZ, 'docs', 'capturas', '36-ticket-de-regalo.png') });
     await page.click('#regalo-reimprimir');
@@ -771,7 +770,7 @@ describe('[navegador real] Versión de prueba en una sola página (motor en memo
     await page.click('#tabla-ventas [data-ver]');
     await page.click('#btn-ticket-regalo');
     await page.waitForSelector('#ticket-regalo-texto');
-    assert.match((await page.textContent('#ticket-regalo-texto'))!, /JEANS LEVIS/);
+    assert.match((await page.textContent('#ticket-regalo-texto'))!, /TICKET DE REGALO/);
     assert.deepEqual(errores, []);
   });
 

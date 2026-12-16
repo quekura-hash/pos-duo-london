@@ -25,15 +25,13 @@ porAlmacen('Ticket de regalo: la mercancía sin precios y con el código de la c
     const r = await s.svc.ticketRegalo(venta.venta.sale_id);
     const txt = r.ticket_texto;
     assert.equal(r.impresion.ok, true);
-    assert.match(txt, /\*\*\* TICKET DE REGALO \*\*\*/);
-    assert.match(txt, /^Compra: D1-000001$/m);
-    assert.match(txt, /^1 JEANS LEVIS 726-$/m);
-    assert.match(txt, /^#1001 0002026090782$/m);
-    assert.match(txt, /^1 MASCADA EFENTUS A-12$/m);
+    // solo el rótulo enmarcado: sin fecha, folio de compra ni artículos
+    assert.match(txt, /^\+=+\+$/m);
+    assert.match(txt, /^\|\s+TICKET DE REGALO\s+\|$/m);
+    assert.doesNotMatch(txt, /JEANS|MASCADA|#1001|Fecha de compra|Compra:|Para cambios presente/);
     assert.match(txt, /KARINA PALAFOX VILLALOBOS/);
     assert.match(txt, /TELÉFONO 534-0607/);
     assert.match(txt, /NO HAY CAMBIOS SIN RECIBO/);
-    assert.match(txt, /Para cambios presente este ticket/);
     assert.doesNotMatch(txt, /\$|TOTAL|Efectivo|Recibido|Cambio|Vendedora-Cajera|2x1|Descuento|Folio:/, 'ni un precio, descuento, pago ni cajero');
     // mismo ancho de papel
     assert.ok(txt.split('\n').every((x) => x.length <= 48));

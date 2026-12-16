@@ -460,7 +460,7 @@ Reportes · Cortes (con el botón «Dólares recibidos») · Inventario · Almac
 
 ## 23. Ticket de regalo [P]
 
-- **Qué es**: un segundo ticket de una venta ya cobrada con la mercancía **sin precios, descuentos, pagos ni cajero**: logo y datos de la tienda, «*** TICKET DE REGALO ***», fecha y **código de la compra** (el mismo del ticket de venta, con código de barras al imprimir, para buscarla en «Cambio o devolución»), cada artículo en el formato de dos renglones, «Para cambios presente este ticket», teléfono y política de devolución de la tienda.
+- **Qué es**: un segundo ticket de una venta ya cobrada **sin fecha, artículos, precios, descuentos, pagos ni cajero**: logo y datos de la tienda, el rótulo «TICKET DE REGALO» en grande y enmarcado, teléfono y política de devolución de la tienda, y el **código de la compra** como código de barras (el mismo del ticket de venta, para buscarla en «Cambio o devolución»).
 - **Cómo se pide**: (1) botón **Ticket de regalo** bajo Cobrar, que se enciende antes de cobrar y hace que salga junto con el ticket de la venta (se apaga solo para la siguiente venta); (2) botón en el diálogo de la venta recién cobrada; (3) botón al ver una venta del historial. Se puede imprimir otra vez cuantas veces haga falta.
 - **Reglas**: solo de ventas de la propia caja; una venta cancelada no tiene ticket de regalo; las tarjetas de regalo no salen (una venta de solo tarjetas no tiene ticket de regalo); no abre el cajón y no cuenta como reimpresión del ticket de venta; queda en la bitácora de impresión como `regalo`.
 - **Sin validar**: la impresión (logo y código de barras) con una impresora térmica real.
