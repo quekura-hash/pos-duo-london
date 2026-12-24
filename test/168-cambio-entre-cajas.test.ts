@@ -101,4 +101,26 @@ porAlmacen('Cambio de una venta de la otra caja: la diferencia se paga solo con 
     const c = caja1.svc.nuevaVenta();
     assert.throws(() => caja1.svc.iniciarCambio(c, original.sale_id, [{ linea_id: original.lineas[0]!.linea_id, qty: 1 }], CLIENTA, true), (e: any) => e.codigo === 'DEVOLUCION_BLOQUEADA');
   });
+
+  it('EC8 en la Caja 2 el cambio de una venta de la Caja 1 solo se paga en efectivo: sin tarjeta, y el efectivo entra a su cajón', async (t) => {
+    const ctx = nuevoMundo(alm, politica());
+    t.after(ctx.limpiar);
+    ctx.m.reloj.fijar('2026-11-14T20:00:00Z');
+    const caja1 = servicioDe(ctx, 'DUO', 1, 'Ana');
+    const caja2 = servicioDe(ctx, 'DUO', 2, 'Bea');
+    const c0 = caja1.svc.nuevaVenta(); caja1.svc.escanear(c0, MASCADA);
+    const original = (await caja1.svc.cobrarEfectivo(c0, 12000)).venta;
+    ctx.m.pump(); ctx.m.pump();
+    const efectivo2 = caja2.svc.corte('2026-11-14').vivo.efectivo_esperado;
+    const c = caja2.svc.nuevaVenta();
+    const v = caja2.svc.iniciarCambio(c, original.sale_id, [{ linea_id: original.lineas[0]!.linea_id, qty: 1 }], CLIENTA, true);
+    assert.equal(v.carrito.cambio?.entre_cajas, 1);
+    caja2.svc.escanear(c, BOLSA); // $450: la diferencia es $330
+    await assert.rejects(caja2.svc.cobrarTarjetaManual(c, { autorizacion: 'A123' }), (e: any) => ['CAMBIO_ENTRE_CAJAS', 'PAGO_NO_PERMITIDO'].includes(e.codigo));
+    assert.throws(() => caja2.svc.caja.iniciarCobroTarjeta(c), (e: any) => ['CAMBIO_ENTRE_CAJAS', 'PAGO_NO_PERMITIDO'].includes(e.codigo));
+    const r = await caja2.svc.cobrarEfectivo(c, 33000);
+    assert.deepEqual(r.venta.pagos.map((p: any) => [p.metodo, p.monto]), [['credito_cambio', 12000], ['efectivo', 33000]]);
+    ctx.m.pump(); ctx.m.pump();
+    assert.equal(caja2.svc.corte('2026-11-14').vivo.efectivo_esperado, efectivo2 + 33000, 'la diferencia en efectivo entra al cajón de la Caja 2');
+  });
 });

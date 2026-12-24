@@ -1010,23 +1010,25 @@ function pintarCarrito() {
   soloTarjetaSiEntreCajas(c);
   recalcular();
 }
-/** Cambio de una venta de OTRA caja: la diferencia se paga solo con tarjeta (ni entra ni sale efectivo de este cajón). Sin diferencia no hay nada que pagar. */
+/** Cambio de una venta de OTRA caja: la diferencia se paga solo con tarjeta en la Caja 1 y solo en efectivo en las demás cajas. Sin diferencia no hay nada que pagar. */
 function soloTarjetaSiEntreCajas(c) {
   const entre = c.cambio?.entre_cajas ?? null;
   const aviso = $('#aviso-entre-cajas');
+  const forma = Number(S.estado?.caja) === 1 ? 'tarjeta' : 'efectivo';
+  const solo = forma === 'tarjeta' ? 'solo con tarjeta' : 'solo en efectivo';
   const bloquear = !!entre && c.lineas.length > 0 && c.total > 0;
   if (aviso) {
     aviso.hidden = !entre;
     if (entre) aviso.innerHTML = c.total > 0
-      ? `Cambio de una venta de la <b>Caja ${entre}</b>: la diferencia de <b id="entre-cajas-monto">${mxn(c.total)}</b> se paga <b>solo con tarjeta</b>.`
-      : `Cambio de una venta de la <b>Caja ${entre}</b>: no hay diferencia que pagar. Si la clienta se lleva algo de más valor, la diferencia se paga con tarjeta.`;
+      ? `Cambio de una venta de la <b>Caja ${entre}</b>: la diferencia de <b id="entre-cajas-monto">${mxn(c.total)}</b> se paga <b>${solo}</b>.`
+      : `Cambio de una venta de la <b>Caja ${entre}</b>: no hay diferencia que pagar. Si la clienta se lleva algo de más valor, la diferencia se paga ${forma === 'tarjeta' ? 'con tarjeta' : 'en efectivo'}.`;
   }
   for (const b of $('#formas').querySelectorAll('button[data-forma]')) {
-    if (bloquear && b.dataset.forma !== 'tarjeta') { if (!b.disabled) { b.disabled = true; b.dataset.bloqEntreCajas = '1'; } }
+    if (bloquear && b.dataset.forma !== forma) { if (!b.disabled) { b.disabled = true; b.dataset.bloqEntreCajas = '1'; } }
     else if (b.dataset.bloqEntreCajas) { b.disabled = false; delete b.dataset.bloqEntreCajas; }
   }
-  if (bloquear && S.forma !== 'tarjeta') elegirForma('tarjeta');
-  else if (entre && c.total === 0 && S.forma === 'tarjeta') elegirForma('efectivo');
+  if (bloquear && S.forma !== forma) elegirForma(forma);
+  else if (entre && c.total === 0 && forma === 'tarjeta' && S.forma === 'tarjeta') elegirForma('efectivo');
 }
 
 /** Lo recibido en pesos y dólares frente al importe en MXN que debe liquidar este efectivo. */
@@ -2921,17 +2923,19 @@ async function buscarVentasDev() {
   } catch (e) { m.className = 'mensaje error'; m.textContent = e.message; }
 }
 function ventaDevHtml(v) {
+  const esCaja1 = Number(S.estado?.caja) === 1;
   const cab = `<div class="cab" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><b>${esc(v.codigo_ticket)}</b><span>${esc(fechaHora(v.ocurrio_en))}</span><span class="insignia">Caja ${v.caja}</span>${v.propia && v.total !== null ? `<span>Total ${mxn(v.total)}</span>` : ''}</div>`;
   if (!v.propia) {
     // Venta de la otra caja de la tienda: sin importes ni pagos. Lo normal es hacer el cambio en esa caja; aquí solo si lo que se lleva cuesta igual o más y la diferencia se paga con tarjeta.
     return `<section class="panel" data-venta-ajena="${esc(v.sale_id)}" style="margin-top:12px">${cab}
-      <div class="mensaje aviso" style="margin:8px 0">Esta venta se hizo en la <b>Caja ${v.caja}</b>. El cambio se hace en esa caja; solo si lo que se lleva la clienta cuesta <b>igual o más</b> y pagará la <b>diferencia con tarjeta</b>, puede hacerse aquí.</div>
+      <div class="mensaje aviso" style="margin:8px 0">Esta venta se hizo en la <b>Caja ${v.caja}</b>. El cambio se hace en esa caja; solo si lo que se lleva la clienta cuesta <b>igual o más</b> puede hacerse aquí: la diferencia se paga <b>con tarjeta</b> en la Caja 1 y <b>en efectivo</b> en las demás cajas.</div>
       <form data-sale-otra="${esc(v.sale_id)}" autocomplete="off">
         <div class="tabla-cont"><table><thead><tr><th>Artículo</th><th class="num">Vendidas</th><th class="num">Cambiar</th></tr></thead><tbody>
         ${v.lineas.map((l) => `<tr><td>${esc(l.descripcion)}${l.marca ? ` · ${esc(l.marca)}` : ''}${l.item_no ? ` · Item # ${esc(l.item_no)}` : ''}</td><td class="num">${l.qty}</td>
           <td class="num">${l.tarjeta_regalo ? '<small>no se devuelve</small>' : `<input type="number" min="0" max="${l.qty}" value="0" data-linea="${esc(l.linea_id)}" style="width:64px;text-align:right;padding:4px;border:1px solid var(--borde);border-radius:6px;background:var(--superficie)" aria-label="Piezas a cambiar de ${esc(l.descripcion)}">`}</td></tr>`).join('')}</tbody></table></div>
-        <div class="filas" style="margin-top:10px;align-items:center"><span class="nota" style="flex:3;min-width:200px;margin:0">Aquí no se devuelve dinero: la diferencia se cobra con tarjeta y el cambio queda marcado como de la Caja ${v.caja}.</span>
-          <button class="btn btn-primario" type="submit" id="btn-cambio-otra-caja" style="width:auto;flex:1">${ico('card')}<span>Hacer el cambio aquí: el cliente pagará la diferencia con tarjeta</span></button></div>
+        <div class="filas" style="margin-top:10px;align-items:center"><span class="nota" style="flex:3;min-width:200px;margin:0">Aquí no se devuelve dinero: la diferencia se cobra con tarjeta (solo Caja 1) o en efectivo (las demás cajas) y el cambio queda marcado como de la Caja ${v.caja}.</span>
+          <button class="btn btn-primario" type="submit" id="btn-cambio-otra-caja-efectivo" data-pago="efectivo" style="width:auto;flex:1" ${esCaja1 ? 'disabled title="En la Caja 1 la diferencia se paga con tarjeta"' : ''}>${ico('cash')}<span>Hacer el cambio aquí: el cliente paga en efectivo</span></button>
+          <button class="btn btn-primario" type="submit" id="btn-cambio-otra-caja" data-pago="tarjeta" style="width:auto;flex:1" ${esCaja1 ? '' : 'disabled title="Solo la Caja 1 cobra con tarjeta"'}>${ico('card')}<span>Hacer el cambio aquí: el cliente paga en tarjeta</span></button></div>
         <div class="mensaje" data-msg role="status"></div>
       </form></section>`;
   }

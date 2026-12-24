@@ -498,7 +498,7 @@ describe('[navegador real — Chromium con Playwright, UI sobre SQLite]', { time
     assert.match((await page.textContent('[data-venta-ajena]'))!, /D2-000001[\s\S]*Caja 2[\s\S]*Esta venta se hizo en la Caja 2[\s\S]*MASCADA/);
     // una venta de otra caja solo se puede CAMBIAR aquí (la diferencia se paga con tarjeta); nunca devolver dinero
     assert.equal(await page.locator('[data-venta-ajena] input[data-linea]').count(), 1, 'una pieza que se puede cambiar');
-    assert.match((await page.textContent('#btn-cambio-otra-caja'))!, /Hacer el cambio aquí: el cliente pagará la diferencia con tarjeta/);
+    assert.match((await page.textContent('#btn-cambio-otra-caja'))!, /Hacer el cambio aquí: el cliente paga en tarjeta/);
     assert.equal(await page.locator('[data-venta-ajena] button:has-text("Aceptar cambio")').count(), 0);
     assert.doesNotMatch((await page.textContent('[data-venta-ajena]'))!, /\$120\.00/, 'no se muestran importes de la otra caja');
     // por artículo escaneado

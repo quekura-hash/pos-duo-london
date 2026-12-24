@@ -2193,12 +2193,14 @@ export class Caja {
   private totalNeto(c: Carrito): number {
     return c.lineas.reduce((a, l) => a + l.importe, 0) - (c.cambio?.credito ?? 0) - this.depositoAplicado(c);
   }
-  /** Un cambio de una venta de OTRA caja: lo que la clienta debe de más se paga solo con tarjeta; si se lleva menos, el cambio se hace en la caja donde se vendió. */
-  private exigirSoloTarjeta(c: Carrito, pagos: Pago[]) {
+  /** Un cambio de una venta de OTRA caja: la diferencia se paga solo con tarjeta en la Caja 1 (la que tiene terminal) y solo en efectivo en las demás; si se lleva menos, el cambio se hace en la caja donde se vendió. */
+  private exigirPagoEntreCajas(c: Carrito, pagos: Pago[]) {
     const e = c.cambio?.entre_cajas;
     if (!e) return;
     if (this.totalNeto(c) < 0) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${e.caja}: lo que se lleve debe costar igual o más (aquí no se devuelve dinero). Agregue más artículos o haga el cambio en la Caja ${e.caja}`);
-    if (pagos.some((p) => p.metodo !== 'tarjeta')) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${e.caja}: la diferencia se paga solo con tarjeta`);
+    if (this.caja === 1) {
+      if (pagos.some((p) => p.metodo !== 'tarjeta')) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${e.caja}: la diferencia se paga solo con tarjeta`);
+    } else if (pagos.some((p) => p.metodo !== 'efectivo' && p.metodo !== 'efectivo_usd')) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${e.caja}: la diferencia se paga solo en efectivo`);
   }
   private exigirSinCobroPendiente(c: Carrito) {
     if (!c.intent_id) return;
@@ -2315,7 +2317,7 @@ export class Caja {
     if (previa) return ventas([previa]).get(cartId)!; // doble clic / reintento: misma venta, mismo folio
     const c = this.cartGet(cartId);
     this.exigirSinCobroPendiente(c);
-    if (c.cambio?.entre_cajas) this.exigirSoloTarjeta(c, pagos);
+    if (c.cambio?.entre_cajas) this.exigirPagoEntreCajas(c, pagos);
     if (this.totalNeto(c) < 0 && !opts.devolverEfectivo) throw new ErrorDominio('SALDO_A_FAVOR', 'la clienta tiene saldo a favor: se le entrega en efectivo con «No hay cambio posible, devolver dinero»');
     const hubOk = this.enlace.hubAlcanzable();
     if (!hubOk && this.ctx.politicas.P01_hub_no_disponible === 'bloquear_ventas_nuevas') {
@@ -2533,7 +2535,7 @@ export class Caja {
   private confirmar(c: Carrito, pagos: Pago[], cajero: string, devolverEfectivo?: { monto: number; autorizo: string | null }): Venta {
     if (c.cambio?.entre_cajas) {
       if (devolverEfectivo) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', 'un cambio de una venta de otra caja no devuelve efectivo');
-      this.exigirSoloTarjeta(c, pagos);
+      this.exigirPagoEntreCajas(c, pagos);
     }
     const total = c.lineas.reduce((a, l) => a + l.importe, 0);
     // El crédito del cambio liquida parte (o todo) el total como un pago más; el resto lo paga la clienta con los pagos recibidos.
@@ -2642,6 +2644,7 @@ export class Caja {
     if (!this.cfg.metodos.includes('tarjeta')) throw new ErrorDominio('PAGO_NO_PERMITIDO', `la caja ${this.id} no admite tarjeta`);
     if (this.repo.tieneOp(`sale:${cartId}`)) throw new ErrorDominio('VENTA_YA_CONFIRMADA', cartId);
     const c = this.cartGet(cartId);
+    if (c.cambio?.entre_cajas && this.caja !== 1) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${c.cambio.entre_cajas.caja}: la diferencia se paga solo en efectivo`);
     const todos = [...intentos(this.opsDe('card.intent', 'card.intent_resuelto')).values()].filter((i) => i.tienda === this.tienda && i.caja === this.caja);
     const abierto = todos.find((i) => i.cart_id === cartId && (i.estado === 'iniciado' || i.estado === 'desconocido'));
     // Nunca se genera un segundo cobro para el mismo carrito mientras haya uno sin conciliar.
@@ -2729,7 +2732,7 @@ export class Caja {
       const total = this.totalNeto(c);
       const extra = r.efectivo_adicional ?? 0;
       const regalo = r.regalo?.monto ?? 0;
-      if (c.cambio?.entre_cajas && (extra > 0 || regalo > 0)) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${c.cambio.entre_cajas.caja}: la diferencia se paga solo con tarjeta`);
+      if (c.cambio?.entre_cajas && (this.caja !== 1 || extra > 0 || regalo > 0)) throw new ErrorDominio('CAMBIO_ENTRE_CAJAS', `este cambio es de una venta de la Caja ${c.cambio.entre_cajas.caja}: la diferencia se paga ${this.caja === 1 ? 'solo con tarjeta' : 'solo en efectivo'}`);
       if (i.importe + extra + regalo !== total) throw new ErrorDominio('PAGO_INVALIDO', 'tarjeta de regalo + tarjeta + efectivo no suman el total');
       const pagos: Pago[] = [{ metodo: 'tarjeta', monto: i.importe, ...(r.autorizacion ? { autorizacion: r.autorizacion } : { confirmada: true }), marca: r.marca, ultimos4: r.ultimos4 }];
       if (extra > 0) pagos.push({ metodo: 'efectivo', monto: extra, ...(r.recibido !== undefined && r.recibido >= extra ? { recibido: r.recibido, cambio: r.recibido - extra } : {}) });

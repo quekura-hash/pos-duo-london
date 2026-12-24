@@ -314,7 +314,7 @@ Escanear → agregar → cobrar en efectivo → guardar venta, pago y folio → 
 
 ### Devoluciones y folios (P-03, P-08)
 
-- **Solo en la caja donde se vendió.** La venta se puede **localizar** desde cualquier caja de la tienda (por fecha y hora, artículo escaneado o folio): de la otra caja solo se ve en cuál se hizo, sin importes ni pagos. Excepción acotada a la regla «el cajero solo ve su caja», pedida por el propietario para encontrar la venta cuando el cliente no trae el ticket.
+- **Solo en la caja donde se vendió.** La venta se puede **localizar** desde cualquier caja de la tienda (por fecha y hora, artículo escaneado o folio): de la otra caja solo se ve en cuál se hizo, sin importes ni pagos. Excepción acotada a la regla «el cajero solo ve su caja», pedida por el propietario para encontrar la venta cuando el cliente no trae el ticket. **Cambio entre cajas:** un cambio (nunca devolución de dinero) de una venta de la otra caja se puede hacer si lo que se lleva cuesta igual o más; la diferencia se paga **solo con tarjeta en la Caja 1** (la que tiene terminal) y **solo en efectivo en las demás cajas**, y el botón de tarjeta solo está habilitado en la Caja 1.
 - **Cada devolución consume folio de la misma serie que las ventas** y tiene su ticket (`DEVOLUCIÓN`, con la venta original y el reembolso). Hub, central, recuperación de folios, detección de huecos y corte cuentan los folios de ventas y devoluciones.
 - Las devoluciones se limitan a la tienda; no se devuelve en otra tienda.
 
