@@ -4875,10 +4875,24 @@ async function vistaMetas() {
         ${!t.activa ? '<p class="nota">La meta de esta tienda está desactivada.</p>' : t.sin_historial ? '<p class="nota">Esta tienda no tiene ventas del año pasado en el sistema: todavía no hay meta ni barra en sus cajas. Cuando se importen sus ventas anteriores aparecerá sola.</p>' : `
         <div class="kpi-grid">${bloque('día', t.periodos.dia)}${bloque('semana', t.periodos.semana)}${bloque('mes', t.periodos.mes)}</div>
         <h3 style="margin:12px 0 4px">${fechaC(j.fecha.slice(0, 7) + '-01')} al ${fechaC(t.dias.at(-1).fecha)}, día por día</h3>
-        <div class="tabla-cont"><table class="tabla-meta-dias"><thead><tr><th>Fecha</th><th>Día</th><th class="num">Año pasado (mismo día)</th><th class="num">Meta</th><th class="num">Vendido</th><th class="num">% de la meta</th></tr></thead><tbody>
-          ${t.dias.map((d) => `<tr style="${d.fecha === j.fecha ? 'font-weight:700;' : ''}${d.futuro ? 'opacity:.55' : ''}"><td>${fechaC(d.fecha)}</td><td>${esc(d.dia_semana)}</td><td class="num">${d.ano_pasado ? mxn(d.ano_pasado) : '—'}</td><td class="num">${d.meta ? mxn(d.meta) : '—'}</td><td class="num">${d.futuro ? '—' : mxn(d.vendido)}</td><td class="num">${d.meta && !d.futuro ? `${Math.round((d.vendido / d.meta) * 100)}%` : '—'}</td></tr>`).join('')}</tbody></table></div>`}
+        <div class="tabla-cont"><table class="tabla-meta-dias"><thead><tr><th>Fecha</th><th>Día</th><th class="num">Año pasado (mismo día)</th><th class="num">Meta</th><th class="num">Vendido</th><th class="num">% de la meta</th><th>Meta a mano</th></tr></thead><tbody>
+          ${t.dias.map((d) => `<tr data-fecha="${d.fecha}" style="${d.fecha === j.fecha ? 'font-weight:700;' : ''}${d.futuro ? 'opacity:.55' : ''}"><td>${fechaC(d.fecha)}</td><td>${esc(d.dia_semana)}</td><td class="num">${d.ano_pasado ? mxn(d.ano_pasado) : '—'}</td><td class="num">${d.meta ? mxn(d.meta) : '—'}${d.manual ? ' <span class="insignia" data-meta-manual>a mano</span>' : ''}</td><td class="num">${d.futuro ? '—' : mxn(d.vendido)}</td><td class="num">${d.meta && !d.futuro ? `${Math.round((d.vendido / d.meta) * 100)}%` : '—'}</td>
+            <td>${d.fecha >= j.fecha ? `<span class="filas" style="flex-wrap:nowrap;gap:6px;align-items:center"><input type="number" class="mt-manual" min="0" step="1" inputmode="numeric" placeholder="pesos" value="${d.manual ? Math.round(d.meta / 100) : ''}" style="width:110px" aria-label="Meta a mano del ${fechaC(d.fecha)} en ${esc(t.nombre)}"><button class="btn mt-fijar" type="button">Fijar</button>${d.manual ? '<button class="btn mt-quitar" type="button">Quitar</button>' : ''}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>
+        <p class="nota" style="margin:6px 0 0">«Meta a mano» sustituye la calculada de ese día (hoy o fechas futuras) y se conserva aunque se vuelvan a publicar las metas. «Quitar» regresa a la calculada con el año pasado.</p>`}
       </section>`).join('')}
       <p class="nota" style="margin-top:8px">${j.publicada ? `Metas publicadas a las cajas: del ${fechaC(j.publicada.desde)} al ${fechaC(j.publicada.hasta)} (se renuevan solas al abrir esta pantalla).` : 'Todavía no se publican metas a las cajas.'}</p>`;
+    for (const tr of cuerpo.querySelectorAll('[data-reporte-meta] tr[data-fecha]')) {
+      const tienda = tr.closest('[data-reporte-meta]').dataset.reporteMeta;
+      const enviar = async (pesos) => {
+        const m = $('#msg-metas');
+        try {
+          j = await api('/api/admin/metas', { manuales: { [tienda]: { [tr.dataset.fecha]: pesos } } });
+          pintar(); const mm = $('#msg-metas'); mm.className = 'mensaje ok'; mm.textContent = pesos ? 'Meta a mano guardada y publicada a las cajas.' : 'Meta a mano quitada: vuelve la calculada con el año pasado.';
+        } catch (e) { m.className = 'mensaje error'; m.textContent = e.message; }
+      };
+      tr.querySelector('.mt-fijar')?.addEventListener('click', () => { const v = tr.querySelector('.mt-manual').value.trim(); if (v === '') return enviar(null); return enviar(Number(v)); });
+      tr.querySelector('.mt-quitar')?.addEventListener('click', () => enviar(null));
+    }
     $('#form-metas').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const tiendas = {};

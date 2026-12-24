@@ -23,7 +23,7 @@ import { promoDeRegla, type ReglaRecompensa } from '../recompensas.ts';
 import { adminDueno, adminProtegido, hashClave, nombreClave, supervisorPorClave, type Perfil, type RolAdmin } from '../supervisores.ts';
 import { LIMBO, type Actor, type Articulo, type Linea, type Op, type Pago, type Venta } from '../tipos.ts';
 import { fechaLocal, addDias } from '../util.ts';
-import { avanceMetas, CONFIG_METAS_INICIAL, diasDelPeriodo, lunesDe, metasDias, metasPublicadas, totalesPorDia, type AvancePeriodo, type PeriodoMeta } from '../metas.ts';
+import { aplicarManuales, avanceMetas, CONFIG_METAS_INICIAL, diasDelPeriodo, lunesDe, metasDias, metasPublicadas, totalesPorDia, type AvancePeriodo, type PeriodoMeta } from '../metas.ts';
 
 export interface Conexion {
   hubAlcanzable(): boolean;
@@ -1483,14 +1483,15 @@ export class ServicioAdmin {
     const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
     const tiendas = Object.entries(config.tiendas).map(([t, c]) => {
       const totales = totalesPorDia(ops, t);
-      const metas = metasDias(totales, c.incremento_pct, desde, addDias(hasta, 7));
+      const manuales = config.manuales?.[t] ?? {};
+      const metas = aplicarManuales(metasDias(totales, c.incremento_pct, desde, addDias(hasta, 7)), manuales);
       const periodos = avanceMetas({ tienda: t, fecha, hora, config, metas, totales });
-      const dias = diasDelPeriodo('mes', fecha).map((f) => ({ fecha: f, dia_semana: DIAS[new Date(`${f}T12:00:00Z`).getUTCDay()]!, meta: metas[f] ?? 0, ano_pasado: totales.get(addDias(f, -364)) ?? 0, vendido: f <= fecha ? (totales.get(f) ?? 0) : 0, futuro: f > fecha }));
-      return { tienda: t, nombre: NOMBRES[t] ?? t, ...c, sin_historial: Object.keys(metasDias(totales, 0, desde, hasta)).length === 0, periodos, dias };
+      const dias = diasDelPeriodo('mes', fecha).map((f) => ({ fecha: f, dia_semana: DIAS[new Date(`${f}T12:00:00Z`).getUTCDay()]!, meta: metas[f] ?? 0, manual: (manuales[f] ?? 0) > 0, ano_pasado: totales.get(addDias(f, -364)) ?? 0, vendido: f <= fecha ? (totales.get(f) ?? 0) : 0, futuro: f > fecha }));
+      return { tienda: t, nombre: NOMBRES[t] ?? t, ...c, sin_historial: Object.keys(metasDias(totales, 0, desde, hasta)).length === 0 && !dias.some((d) => d.manual), periodos, dias };
     });
     return { config, fecha, hora, publicada: pub ? { desde: pub.desde, hasta: pub.hasta, generado_en: pub.generado_en } : null, tiendas };
   }
-  guardarMetas(d: { tiendas?: Record<string, { activa?: boolean; incremento_pct?: number; apertura?: string; cierre?: string }>; verde_pct?: number; amarillo_pct?: number }) {
+  guardarMetas(d: { tiendas?: Record<string, { activa?: boolean; incremento_pct?: number; apertura?: string; cierre?: string }>; verde_pct?: number; amarillo_pct?: number; manuales?: Record<string, Record<string, number | null>> }) {
     if (!this.central) throw new ErrorDominio('SIN_CENTRAL', 'esta sesión no tiene acceso al servicio central');
     const r = this.central.guardarMetas(d, this.actor.usuario);
     if (!r.ok) throw new ErrorDominio('DATOS_INVALIDOS', r.error.mensaje);

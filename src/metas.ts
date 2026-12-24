@@ -7,7 +7,11 @@ import { addDias, fechaLocal } from './util.ts';
 import { devoluciones, historicasDuplicadas, restaDeDevolucion, ventaDeTicket, ventas } from './proyecciones.ts';
 
 export interface MetaTienda { activa: boolean; incremento_pct: number; apertura: string; cierre: string }
-export interface ConfigMetas { tiendas: Record<string, MetaTienda>; verde_pct: number; amarillo_pct: number }
+export interface ConfigMetas {
+  tiendas: Record<string, MetaTienda>; verde_pct: number; amarillo_pct: number;
+  /** Metas fijadas a mano por tienda y día (centavos): mandan sobre la calculada con el año pasado y sobreviven a cada nueva publicación. */
+  manuales?: Record<string, Record<string, number>>;
+}
 export const CONFIG_METAS_INICIAL: ConfigMetas = {
   tiendas: { DUO: { activa: true, incremento_pct: 0, apertura: '10:00', cierre: '20:00' }, LON: { activa: true, incremento_pct: 0, apertura: '10:00', cierre: '20:00' } },
   verde_pct: 90, amarillo_pct: 60,
@@ -95,6 +99,13 @@ export function metasDias(totales: Map<string, number>, incrementoPct: number, d
     const base = totales.get(diaEquivalente(f)) ?? 0;
     if (base > 0) out[f] = Math.round((base * (1 + incrementoPct / 100)) / 100) * 100;
   }
+  return out;
+}
+
+/** Pone encima de las metas calculadas las que Administración fijó a mano (un importe > 0 sustituye la del día; el resto queda igual). */
+export function aplicarManuales(metas: Record<string, number>, manuales?: Record<string, number>): Record<string, number> {
+  const out = { ...metas };
+  for (const [f, v] of Object.entries(manuales ?? {})) if (Number.isInteger(v) && v > 0) out[f] = v;
   return out;
 }
 

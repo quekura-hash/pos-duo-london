@@ -17,7 +17,7 @@ import { Indice } from './indice.ts';
 import { localizarVentas } from './consultas.ts';
 import { addDias } from './util.ts';
 import { canjeDeTarjetaRegalo, conVentasCorregidas, restaDeDevolucion, mesesVigenciaTarjetas, sumarMeses, historicasDuplicadas, reglasDuplicadosHistoricos, type ReglaDuplicadosHistoricos } from './proyecciones.ts';
-import { avanceMetas, CONFIG_METAS_INICIAL, historicoPorDia, horaValida, lunesDe, metasDias, metasPublicadas, totalesPorDia, type AvancePeriodo, type ConfigMetas, type MetaTienda, type MetasPublicadas, type PeriodoMeta } from './metas.ts';
+import { aplicarManuales, avanceMetas, CONFIG_METAS_INICIAL, historicoPorDia, horaValida, lunesDe, metasDias, metasPublicadas, totalesPorDia, type AvancePeriodo, type ConfigMetas, type MetaTienda, type MetasPublicadas, type PeriodoMeta } from './metas.ts';
 import { CRITERIOS_EXPEDIENTE, expedientesDe, expedienteVacio, clientesVip, excepcionesVip, type ClienteVip, type ExcepcionesVip, type Expediente } from './proyecciones.ts';
 import { type ConfigEmpleadas, type CuentaEmpleada, configEmpleadas, cuentasEmpleadas, CAMPOS_EDITABLES, CAMPOS_TIENDA, type CampoEditable, departamentos, promocionesDe, recompensasDe, supervisoresDe, cajerosDe, personalConCuenta, administradoresDe, efectivoDeVenta, movimientosCaja, tipoCambioVigente, catalogo, devoluciones, devueltoPorLinea, existenciaVerificada, intentos, perdidasDocumentales, stock, ventas, type Devolucion, type ExistenciaVerificada, type Intento, type PerdidaDocumental, type TarjetaRegalo, type TipoCambio } from './proyecciones.ts';
 import type { Repo } from './repo.ts';
@@ -623,7 +623,7 @@ export class Central {
     const hoy = fechaLocal(ahora);
     for (const [t, c] of Object.entries(config.tiendas)) {
       if (!c.activa) continue;
-      const d = metasDias(totalesPorDia(ops, t), c.incremento_pct, desde, hasta);
+      const d = aplicarManuales(metasDias(totalesPorDia(ops, t), c.incremento_pct, desde, hasta), config.manuales?.[t]);
       if (Object.keys(d).length) dias[t] = d;
       // lo importado del sistema anterior del mes en curso: las cajas no lo reciben, así que va aquí para que su barra lo cuente
       const h = Object.fromEntries([...historicoPorDia(ops, t)].filter(([f]) => f >= desde && f <= hoy));
@@ -633,7 +633,7 @@ export class Central {
     return { config, desde, hasta, generado_en: ahora, dias, historico };
   }
   /** Cambia el incremento, el horario o los colores de las metas y las vuelve a publicar. Lo que no se manda se conserva. */
-  guardarMetas(d: { tiendas?: Record<string, Partial<MetaTienda>>; verde_pct?: number; amarillo_pct?: number }, por: string): { ok: true; metas: MetasPublicadas } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
+  guardarMetas(d: { tiendas?: Record<string, Partial<MetaTienda>>; verde_pct?: number; amarillo_pct?: number; /** Meta a mano por tienda y día, en PESOS; null o 0 la quita y vuelve a la calculada. */ manuales?: Record<string, Record<string, number | null>> }, por: string): { ok: true; metas: MetasPublicadas } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
     const mal = (mensaje: string) => ({ ok: false as const, error: { codigo: 'DATOS_INVALIDOS' as const, mensaje } });
     const actual = this.metasVigentes()?.config ?? CONFIG_METAS_INICIAL;
     const tiendas: Record<string, MetaTienda> = JSON.parse(JSON.stringify(actual.tiendas));
@@ -648,7 +648,21 @@ export class Central {
     }
     const verde = d.verde_pct ?? actual.verde_pct, amarillo = d.amarillo_pct ?? actual.amarillo_pct;
     if (![verde, amarillo].every((x) => Number.isInteger(x) && x >= 1 && x <= 200) || amarillo >= verde) return mal('los límites de color son porcentajes enteros: verde debe ser mayor que amarillo');
-    return { ok: true, metas: this.publicarMetas({ tiendas, verde_pct: verde, amarillo_pct: amarillo }, por) };
+    // Metas a mano: se conservan las anteriores (menos las de hace más de dos meses) y se aplican los cambios de esta vez.
+    const manuales: Record<string, Record<string, number>> = {};
+    const corte = addDias(fechaLocal(this.ctx.reloj.now()), -62);
+    for (const [t, dias] of Object.entries(actual.manuales ?? {})) for (const [f, v] of Object.entries(dias)) if (f >= corte && v > 0) (manuales[t] ??= {})[f] = v;
+    for (const [t, dias] of Object.entries(d.manuales ?? {})) {
+      if (!tiendas[t]) return mal(`la tienda ${t} no existe`);
+      for (const [f, pesos] of Object.entries(dias ?? {})) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(Date.parse(`${f}T12:00:00Z`))) return mal(`la fecha ${f} no es válida (use AAAA-MM-DD)`);
+        if (pesos === null || pesos === 0) { delete manuales[t]?.[f]; continue; }
+        if (!Number.isInteger(pesos) || pesos < 0 || pesos > 10_000_000) return mal('la meta manual es un importe en pesos enteros, hasta 10,000,000 (0 la quita)');
+        (manuales[t] ??= {})[f] = pesos * 100;
+      }
+      if (manuales[t] && !Object.keys(manuales[t]!).length) delete manuales[t];
+    }
+    return { ok: true, metas: this.publicarMetas({ tiendas, verde_pct: verde, amarillo_pct: amarillo, ...(Object.keys(manuales).length ? { manuales } : {}) }, por) };
   }
   /** Límite de crédito de una empleada (0 = sin crédito). Solo Administración. */
   fijarLimiteEmpleada(d: { empleada_id: string; limite: number; motivo: string }, por: string): { ok: true } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
