@@ -51,7 +51,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          mkdir -p dist/al-dia && cp al-dia/index.html dist/al-dia/index.html
+          mkdir -p dist/al-dia && cp al-dia/index.html al-dia/*.png dist/al-dia/
           if grep -IlE 'service_role"|eyJhbGciOi' dist/al-dia/index.html | grep -q .; then echo "::error::Al día trae una llave JWT"; exit 1; fi
           npx --yes wrangler@4 deploy --name al-dia-londuo --compatibility-date 2026-10-01 --assets ./dist/al-dia
           for i in 1 2 3 4 5 6; do
