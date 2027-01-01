@@ -46,6 +46,19 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --name "$WORKER" --compatibility-date 2026-10-01 --assets ./dist/admin-web
+      - name: Subir «Al día LonDuo» (tareas de las tiendas) a Cloudflare como Worker al-dia-londuo
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          mkdir -p dist/al-dia && cp al-dia/index.html dist/al-dia/index.html
+          if grep -IlE 'service_role"|eyJhbGciOi' dist/al-dia/index.html | grep -q .; then echo "::error::Al día trae una llave JWT"; exit 1; fi
+          npx --yes wrangler@4 deploy --name al-dia-londuo --compatibility-date 2026-10-01 --assets ./dist/al-dia
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS https://al-dia-londuo.edgardomc.workers.dev/ | grep -q "Al día LonDuo"; then echo "✅ Al día LonDuo publicada"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::Al día LonDuo no responde"; exit 1
       - name: Comprobar la versión publicada
         run: |
           esperada=$(node -p "require('./package.json').version")
