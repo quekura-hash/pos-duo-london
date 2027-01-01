@@ -64,6 +64,9 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'POST /api/venta/empleada/quitar': return ok(exigirCajero().quitarEmpleada(b.cart));
       case 'GET /api/metas': return ok(exigirCajero().metas());
       case 'GET /api/limite-efectivo': return ok(exigirCajero().limiteEfectivo());
+      // Reloj checador: no pide sesión de caja (la persona checa antes de iniciar sesión); se identifica con su alias y su clave.
+      case 'GET /api/asistencia/personas': if (!C) throw new ErrorDominio('PROHIBIDO', 'esta sesión no es de caja'); return ok(C.personasChecador());
+      case 'POST /api/asistencia/checar': if (!C) throw new ErrorDominio('PROHIBIDO', 'esta sesión no es de caja'); return ok(C.checar(b.usuario, b.clave));
       case 'GET /api/mensajes': return ok(exigirCajero().mensajes());
       case 'POST /api/mensajes/leer': return ok(exigirCajero().leerMensajes(Array.isArray(b.ids) ? b.ids : undefined));
       case 'GET /api/venta/vip': return ok(exigirCajero().vips());
@@ -170,6 +173,9 @@ export async function atender(o: { cajero?: ServicioCaja; admin?: ServicioAdmin 
       case 'POST /api/admin/historicas/descartar-duplicadas': return ok(exigirAdmin().descartarDuplicadosHistoricos({ tienda: String(b.tienda ?? ''), caja: Number(b.caja), igual_a_caja: Number(b.igual_a_caja) }));
       case 'GET /api/admin/metas': return ok(exigirAdmin().metasAdmin());
       case 'POST /api/admin/metas': return ok(exigirAdmin().guardarMetas({ tiendas: b.tiendas, verde_pct: b.verde_pct === undefined ? undefined : Number(b.verde_pct), amarillo_pct: b.amarillo_pct === undefined ? undefined : Number(b.amarillo_pct), manuales: b.manuales }));
+      case 'GET /api/admin/horarios': return ok(exigirAdmin().horariosAdmin(String(q.get('tienda') ?? ''), q.get('semana') ?? undefined));
+      case 'POST /api/admin/horarios': return ok(exigirAdmin().guardarHorario({ tienda: b.tienda, semana: b.semana, turnos: b.turnos }));
+      case 'GET /api/admin/asistencia': return ok(exigirAdmin().asistenciaAdmin({ desde: q.get('desde') ?? undefined, hasta: q.get('hasta') ?? undefined, tienda: q.get('tienda') ?? undefined }));
       case 'GET /api/admin/mensajes': return ok(exigirAdmin().mensajesAdmin());
       case 'POST /api/admin/mensajes/retirar': return ok(exigirAdmin().retirarMensaje(b.mensaje_id));
       case 'POST /api/admin/mensajes': return ok(exigirAdmin().enviarMensaje({ texto: b.texto, tiendas: b.tiendas }));

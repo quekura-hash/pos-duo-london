@@ -25,6 +25,7 @@ import { validarOpEntrante } from './reglas.ts';
 import { depositos, folioDeposito, buscarDepositos, resumenDepositosCaja, codigoTicketDeposito, generarSecretoDeposito, interpretarCodigoDeposito, TIPOS_DEPOSITO, type Deposito } from './depositos.ts';
 import { LIMBO, type Articulo, type CajaCfg, type Linea, type Op, type Pago, type Venta } from './tipos.ts';
 import { crearOp, fechaLocal, uuid } from './util.ts';
+import { horarioVigente, normalizarTurnos, semanaLunes, siguienteChecada, fechaValida as fechaHorarioValida, turnoDe, type TipoChecada } from './asistencia.ts';
 import { idVentaHistorica, payloadVentaHistorica, type VentaHistorica } from './ventas-historicas.ts';
 
 export interface Ctx {
@@ -118,7 +119,7 @@ export const CAJA_DE_CREDITOS = 2;
 export interface DatosVentaTarjeta { codigo: string; monto: number; recibido?: number; cajero?: string; ref?: string; pago?: 'efectivo' | 'tarjeta'; autorizacion?: string; marca?: string; ultimos4?: string }
 const BROADCAST_TIENDA = new Set(['cajero.ubicacion', 'alm.recibida', 'inv.movement', 'inv.conteo', 'inv.verificacion_pendiente', 'doc.perdida_posible', 'item.created', 'item.item_no_assigned', 'giftcard.emitida', 'giftcard.recarga', 'giftcard.uso', 'giftcard.reintegro', 'deposito.recibido', 'deposito.devuelto', 'deposito.fee', 'deposito.aplicado', 'deposito.reintegrado']);
 // Lo que el central baja a hubs y cajas (catálogo y resoluciones administrativas).
-const CATALOGO = new Set(['mensaje.enviado', 'mensaje.retirado', 'venta.corregida', 'cajero.ubicacion', 'item.created', 'item.item_no_assigned', 'item.codigo_corregido', 'doc.perdida_resuelta', 'giftcard.emitida', 'giftcard.recarga', 'giftcard.uso', 'giftcard.reintegro', 'config.tipo_cambio', 'permiso.asignado', 'depto.alta', 'depto.editado', 'alm.entrega', 'alm.faltante', 'promo.guardada', 'recompensa.guardada', 'supervisor.guardado', 'cajero.guardado', 'config.sesion', 'config.negocio', 'item.editado', 'caja.fondo_autorizado', 'cash.ajuste_admin', 'empleadas.config', 'empleada.credito', 'empleada.movimiento', 'venta.consulta', 'folio.continuacion', 'vip.guardado', 'vip.excepciones', 'metas.config', 'giftcard.config', 'caja.limite_efectivo']);
+const CATALOGO = new Set(['mensaje.enviado', 'mensaje.retirado', 'venta.corregida', 'cajero.ubicacion', 'item.created', 'item.item_no_assigned', 'item.codigo_corregido', 'doc.perdida_resuelta', 'giftcard.emitida', 'giftcard.recarga', 'giftcard.uso', 'giftcard.reintegro', 'config.tipo_cambio', 'permiso.asignado', 'depto.alta', 'depto.editado', 'alm.entrega', 'alm.faltante', 'promo.guardada', 'recompensa.guardada', 'supervisor.guardado', 'cajero.guardado', 'config.sesion', 'config.negocio', 'item.editado', 'caja.fondo_autorizado', 'cash.ajuste_admin', 'empleadas.config', 'empleada.credito', 'empleada.movimiento', 'venta.consulta', 'folio.continuacion', 'vip.guardado', 'vip.excepciones', 'metas.config', 'horario.guardado', 'giftcard.config', 'caja.limite_efectivo']);
 /** Días de ventas del POS anterior que las cajas conservan para consulta. */
 export const DIAS_CONSULTA_HISTORICA = 60;
 /** Fondo fijo de cada caja mientras Administración no asigne otro (centavos). */
@@ -533,6 +534,20 @@ export class Central {
     this.emitirAdmin('mensaje.enviado', { mensaje_id, texto, tiendas, por }, `mensaje.enviado:${mensaje_id}`);
     return { ok: true, mensaje_id };
   }
+  /** Horario semanal de una tienda: un turno (entrada y salida) por persona y día; sin turno = descansa. Lo último que se guarda para esa semana manda. */
+  guardarHorario(d: { tienda?: string; semana?: string; turnos?: unknown }, por: string): { ok: true } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
+    const mal = (mensaje: string) => ({ ok: false as const, error: { codigo: 'DATOS_INVALIDOS' as const, mensaje } });
+    const tienda = String(d.tienda ?? '');
+    if (!this.ctx.tiendas.includes(tienda)) return mal('tienda desconocida');
+    if (!fechaHorarioValida(d.semana) || semanaLunes(d.semana) !== d.semana) return mal('la semana debe empezar en lunes (AAAA-MM-DD)');
+    const v = normalizarTurnos(d.turnos);
+    if (!v.ok) return mal(v.mensaje);
+    const conocidos = new Set(personalConCuenta(this.repo.ops()).map((p) => p.id));
+    if (Object.keys(v.turnos).some((id) => !conocidos.has(id))) return mal('hay personas que ya no están en el personal');
+    this.emitirAdmin('horario.guardado', { tienda, semana: d.semana, turnos: v.turnos, por });
+    return { ok: true };
+  }
+
   /** Retira un mensaje de las cajas (no se borra: en Administración queda marcado con quién lo retiró y cuándo). */
   retirarMensaje(mensaje_id: string, por: string): { ok: true } | { ok: false; error: { codigo: 'DATOS_INVALIDOS'; mensaje: string } } {
     if (!this.repo.ops().some((o) => o.tipo === 'mensaje.enviado' && o.payload.mensaje_id === mensaje_id)) return { ok: false, error: { codigo: 'DATOS_INVALIDOS', mensaje: 'ese mensaje no existe' } };
@@ -1507,6 +1522,38 @@ export class Caja {
       n++;
     }
     return n;
+  }
+
+  // ── reloj checador: entrada y salida del personal con su clave (luego, con la huella) ──
+  /** Quienes pueden checar en esta tienda (cajeras y supervisores de esta tienda o sin tienda fija), con su foto y si están dentro ahora. */
+  personasChecador(): { id: string; alias: string; foto?: string; dentro: boolean; desde: string | null }[] {
+    const ops = this.opsDe('asistencia.checada');
+    const ahora = this.ctx.reloj.now();
+    const cajeros = this.idx.cajeros().filter((c) => c.activo);
+    const sups = supervisoresDe(this.repo.ops()).filter((x) => x.activo);
+    const gente = [...cajeros.filter((c) => !c.tienda || c.tienda === this.tienda).map((c) => ({ id: c.id, alias: c.nombre, foto: c.perfil?.foto })), ...sups.filter((x) => !cajeros.some((c) => nombreClave(c.nombre) === nombreClave(x.nombre))).map((x) => ({ id: x.id, alias: x.nombre, foto: x.foto }))];
+    return gente.map((g) => { const { tipo, ultima } = siguienteChecada(ops, g.id, ahora); return { ...g, dentro: tipo === 'salida', desde: tipo === 'salida' ? ultima!.en : null }; }).sort((a, b) => a.alias.localeCompare(b.alias, 'es'));
+  }
+  /**
+   * Checa entrada o salida (lo que toque) con el alias y la clave de la persona. No abre sesión de caja. Mismo bloqueo por claves equivocadas que el resto.
+   * El método queda registrado (`clave` hoy; `huella` cuando llegue el lector).
+   */
+  checarAsistencia(usuario: string, clave: string, metodo: 'clave' | 'huella' = 'clave'): { nombre: string; tipo: TipoChecada; en: string; turno: { ini: string; fin: string } | null; anterior: string | null } {
+    let persona: { id: string; nombre: string };
+    if (this.idx.cajeros().some((c) => c.activo && nombreClave(c.nombre) === nombreClave(usuario))) persona = this.verificarClaveCajero(usuario, clave);
+    else {
+      const sup = supervisoresDe(this.repo.ops()).find((x) => x.activo && nombreClave(x.nombre) === nombreClave(usuario));
+      if (!sup) throw new ErrorDominio('CAJERO_SIN_CLAVE', `«${usuario}» no está en el personal con clave: pida a Administración que la dé de alta en Personal → Perfiles`);
+      if (!claveValida(clave) || sup.hash !== hashClave(sup.sal, clave)) throw new ErrorDominio('CLAVE_INVALIDA', 'la clave no es correcta');
+      persona = sup;
+    }
+    const ahora = this.ctx.reloj.now();
+    const { tipo, ultima } = siguienteChecada(this.opsDe('asistencia.checada'), persona.id, ahora);
+    // Dos checadas seguidas en menos de un minuto son el mismo toque: no se registra otra.
+    if (ultima && Date.parse(ahora) - Date.parse(ultima.en) < 60_000) throw new ErrorDominio('CHECADA_REPETIDA', `ya checó ${ultima.tipo === 'entrada' ? 'entrada' : 'salida'} hace un momento`);
+    this.emitir('asistencia.checada', { persona_id: persona.id, nombre: persona.nombre, tipo, tienda: this.tienda, caja: this.caja, metodo });
+    const turno = turnoDe(this.repo.ops(), persona.id, fechaLocal(ahora), this.ctx.tiendas);
+    return { nombre: persona.nombre, tipo, en: ahora, turno: turno ? { ini: turno.ini, fin: turno.fin } : null, anterior: ultima?.tipo === 'entrada' ? ultima.en : null };
   }
 
   // ── catálogo y altas (incluye alta sin internet) ──

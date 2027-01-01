@@ -48,7 +48,7 @@ const estilo = `
 const marcado = `
 <div class="app">
   <header class="encabezado" id="encabezado" aria-label="Estado de la caja"></header>
-  <aside class="nav" aria-label="Navegación principal"><nav id="nav"></nav><div id="tc-barra" class="tc" aria-label="Tipo de cambio del dólar"></div></aside>
+  <aside class="nav" aria-label="Navegación principal"><nav id="nav"></nav><div id="tc-barra" class="tc" aria-label="Tipo de cambio del dólar"></div><div id="chk-barra" class="chk" aria-label="Reloj checador"></div></aside>
   <main id="vista" tabindex="-1"></main>
   <footer class="pie" id="pie" aria-label="Estado de la sesión"></footer>
 </div>

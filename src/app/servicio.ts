@@ -1,6 +1,7 @@
 import { revisarReporteAnterior, idVentaHistorica } from '../ventas-historicas.ts';
 import { revisarEfectivo } from '../efectivo-inusual.ts';
 import { mensajesConEstado, mensajesDeCaja } from '../mensajes.ts';
+import { horarioVigente, reporteAsistencia, semanaLunes, sumarDias, fechaValida as fechaAsistenciaValida, TOLERANCIA_MIN } from '../asistencia.ts';
 import { AGRUPACIONES, AGRUPACIONES_EMPLEADA, analizarPorEmpleada, analizarVentas, type Agrupar, type AgruparEmpleada } from '../analisis-ventas.ts';
 import { gastosPorCaja, retirosPorCaja, cortesPorCaja, ultimoCortePorCaja, descuentosPorCaja, dolaresPorCaja, reporteConsolidado, ventasPorCaja, ventasPorVendedora, type Filtro } from '../consultas.ts';
 import type { GastoRegistrado } from '../gastos.ts';
@@ -560,6 +561,13 @@ export class ServicioCaja {
   vips() {
     return { vips: this.caja.vipsDisponibles().map(({ id, nombre, pct, pct_reducido }) => ({ id, nombre, pct, pct_reducido })), pide_clave: this.caja.controlesConClave(), excepciones: this.caja.excepcionesVip(), yo: this.actor.usuario };
   }
+  /** Reloj checador (sin sesión de caja): quiénes pueden checar en esta tienda y si están dentro. */
+  personasChecador() { return { personas: this.caja.personasChecador(), ahora: this.reloj.now() }; }
+  /** Checa entrada o salida (lo que toque) con alias y clave, sin abrir sesión de caja. */
+  checar(usuario: string, clave: string) {
+    const r = this.caja.checarAsistencia(String(usuario ?? ''), String(clave ?? ''));
+    return { ...r, ...this.personasChecador() };
+  }
   /** Mensajes de Administración para esta tienda: los de los últimos 7 días en la ventanita, todos en el historial, y cuántos no ha leído quien tiene la sesión. */
   mensajes() {
     return mensajesDeCaja(this.caja.opsDe('mensaje.enviado', 'mensaje.leido', 'mensaje.retirado'), this.caja.tienda, this.caja.caja, this.actor.usuario ?? '', this.reloj.now());
@@ -1087,7 +1095,7 @@ export class ServicioAdmin {
   readonly cajas: { tienda: string; caja: number }[];
   private inv?: FuenteInventario;
   private central?: { fijarTipoCambio(tasa: number, usuario: string, versionBase: number, confirmarVariacion?: boolean): import('../nodos.ts').ResultadoTipoCambio; asignarPermiso(usuario: string, permiso: string, valor: boolean, por: string): Op; guardarDepto(c: import('../departamentos.ts').CambioDepto, por: string): { ok: true; op: Op } | { ok: false; error: import('../departamentos.ts').ErrorDepto };
-    guardarDatosTienda: import('../nodos.ts').Central['guardarDatosTienda']; editarArticulo: import('../nodos.ts').Central['editarArticulo']; guardarPromocion: import('../nodos.ts').Central['guardarPromocion'];  eliminarPromocion: import('../nodos.ts').Central['eliminarPromocion']; guardarRecompensa: import('../nodos.ts').Central['guardarRecompensa']; fijarFondoCaja: import('../nodos.ts').Central['fijarFondoCaja']; fijarConfigEmpleadas: import('../nodos.ts').Central['fijarConfigEmpleadas']; enviarMensaje: import('../nodos.ts').Central['enviarMensaje']; retirarMensaje: import('../nodos.ts').Central['retirarMensaje']; guardarVip: import('../nodos.ts').Central['guardarVip']; eliminarVip: import('../nodos.ts').Central['eliminarVip']; fijarExcepcionesVip: import('../nodos.ts').Central['fijarExcepcionesVip']; guardarMetas: import('../nodos.ts').Central['guardarMetas']; fijarVigenciaTarjetas: import('../nodos.ts').Central['fijarVigenciaTarjetas']; fijarLimiteEfectivo: import('../nodos.ts').Central['fijarLimiteEfectivo']; duplicadosHistoricos: import('../nodos.ts').Central['duplicadosHistoricos']; descartarDuplicadosHistoricos: import('../nodos.ts').Central['descartarDuplicadosHistoricos']; publicarMetas: import('../nodos.ts').Central['publicarMetas']; metasNecesitanPublicar: import('../nodos.ts').Central['metasNecesitanPublicar']; fijarLimiteEmpleada: import('../nodos.ts').Central['fijarLimiteEmpleada']; registrarMovimientoEmpleada: import('../nodos.ts').Central['registrarMovimientoEmpleada']; registrarAjusteCaja: import('../nodos.ts').Central['registrarAjusteCaja']; guardarSupervisor: import('../nodos.ts').Central['guardarSupervisor']; guardarCajero: import('../nodos.ts').Central['guardarCajero']; guardarAdmin: import('../nodos.ts').Central['guardarAdmin']; guardarConfigSesion: import('../nodos.ts').Central['guardarConfigSesion']; recordarSacarAPiso: import('../nodos.ts').Central['recordarSacarAPiso']; resolverFaltante: import('../nodos.ts').Central['resolverFaltante']; contarLimbo: import('../nodos.ts').Central['contarLimbo']; reubicarLimbo: import('../nodos.ts').Central['reubicarLimbo']; fijarExistencias: import('../nodos.ts').Central['fijarExistencias']; guardarExpediente: import('../nodos.ts').Central['guardarExpediente']; eliminarCajero: import('../nodos.ts').Central['eliminarCajero']; eliminarAdmin: import('../nodos.ts').Central['eliminarAdmin']; eliminarSupervisorCaja: import('../nodos.ts').Central['eliminarSupervisorCaja']; corregirEntrada: import('../nodos.ts').Central['corregirEntrada']; altaLote: import('../nodos.ts').Central['altaLote']; importarVentasHistoricas: import('../nodos.ts').Central['importarVentasHistoricas']; entregar: import('../nodos.ts').Central['entregar'] };
+    guardarHorario: import('../nodos.ts').Central['guardarHorario']; guardarDatosTienda: import('../nodos.ts').Central['guardarDatosTienda']; editarArticulo: import('../nodos.ts').Central['editarArticulo']; guardarPromocion: import('../nodos.ts').Central['guardarPromocion'];  eliminarPromocion: import('../nodos.ts').Central['eliminarPromocion']; guardarRecompensa: import('../nodos.ts').Central['guardarRecompensa']; fijarFondoCaja: import('../nodos.ts').Central['fijarFondoCaja']; fijarConfigEmpleadas: import('../nodos.ts').Central['fijarConfigEmpleadas']; enviarMensaje: import('../nodos.ts').Central['enviarMensaje']; retirarMensaje: import('../nodos.ts').Central['retirarMensaje']; guardarVip: import('../nodos.ts').Central['guardarVip']; eliminarVip: import('../nodos.ts').Central['eliminarVip']; fijarExcepcionesVip: import('../nodos.ts').Central['fijarExcepcionesVip']; guardarMetas: import('../nodos.ts').Central['guardarMetas']; fijarVigenciaTarjetas: import('../nodos.ts').Central['fijarVigenciaTarjetas']; fijarLimiteEfectivo: import('../nodos.ts').Central['fijarLimiteEfectivo']; duplicadosHistoricos: import('../nodos.ts').Central['duplicadosHistoricos']; descartarDuplicadosHistoricos: import('../nodos.ts').Central['descartarDuplicadosHistoricos']; publicarMetas: import('../nodos.ts').Central['publicarMetas']; metasNecesitanPublicar: import('../nodos.ts').Central['metasNecesitanPublicar']; fijarLimiteEmpleada: import('../nodos.ts').Central['fijarLimiteEmpleada']; registrarMovimientoEmpleada: import('../nodos.ts').Central['registrarMovimientoEmpleada']; registrarAjusteCaja: import('../nodos.ts').Central['registrarAjusteCaja']; guardarSupervisor: import('../nodos.ts').Central['guardarSupervisor']; guardarCajero: import('../nodos.ts').Central['guardarCajero']; guardarAdmin: import('../nodos.ts').Central['guardarAdmin']; guardarConfigSesion: import('../nodos.ts').Central['guardarConfigSesion']; recordarSacarAPiso: import('../nodos.ts').Central['recordarSacarAPiso']; resolverFaltante: import('../nodos.ts').Central['resolverFaltante']; contarLimbo: import('../nodos.ts').Central['contarLimbo']; reubicarLimbo: import('../nodos.ts').Central['reubicarLimbo']; fijarExistencias: import('../nodos.ts').Central['fijarExistencias']; guardarExpediente: import('../nodos.ts').Central['guardarExpediente']; eliminarCajero: import('../nodos.ts').Central['eliminarCajero']; eliminarAdmin: import('../nodos.ts').Central['eliminarAdmin']; eliminarSupervisorCaja: import('../nodos.ts').Central['eliminarSupervisorCaja']; corregirEntrada: import('../nodos.ts').Central['corregirEntrada']; altaLote: import('../nodos.ts').Central['altaLote']; importarVentasHistoricas: import('../nodos.ts').Central['importarVentasHistoricas']; entregar: import('../nodos.ts').Central['entregar'] };
   constructor(o: { actor: Extract<Actor, { rol: 'admin' }>; fuente: () => Op[]; cajas: { tienda: string; caja: number }[]; inventario?: FuenteInventario; central?: ServicioAdmin['central']; reloj?: { now(): string } }) {
     this.central = o.central;
     this.actor = o.actor;
@@ -1518,6 +1526,34 @@ export class ServicioAdmin {
     const r = this.central.fijarExcepcionesVip(d, this.actor.usuario);
     if (!r.ok) throw new ErrorDominio('DATOS_INVALIDOS', r.error.mensaje);
     return this.vipAdmin();
+  }
+  /** Horario de una tienda en una semana (lunes) y a quién se le puede poner: el personal de esa tienda y, aparte, el de otras para agregarlo. */
+  horariosAdmin(tienda: string, semana?: string) {
+    if (!this.tiendas().includes(tienda)) throw new ErrorDominio('DATOS_INVALIDOS', 'tienda desconocida');
+    const ops = this.fuente();
+    const lunes = semana && fechaAsistenciaValida(semana) ? semanaLunes(semana) : semanaLunes(fechaLocal(this.reloj?.now() ?? new Date().toISOString()));
+    const h = horarioVigente(ops, tienda, lunes);
+    const gente = personalConCuenta(ops);
+    const propios = gente.filter((p) => p.tienda === tienda || h.turnos[p.id]);
+    const ids = new Set(propios.map((p) => p.id));
+    return { tienda, semana: lunes, anterior: sumarDias(lunes, -7), siguiente: sumarDias(lunes, 7), semana_origen: h.semana_origen, propio: h.propio, turnos: h.turnos, personas: propios.map((p) => ({ id: p.id, alias: p.nombre })), otras: gente.filter((p) => !ids.has(p.id)).map((p) => ({ id: p.id, alias: p.nombre, tienda: p.tienda ?? null })), tolerancia_min: TOLERANCIA_MIN };
+  }
+  guardarHorario(d: { tienda?: string; semana?: string; turnos?: unknown }) {
+    if (!this.central) throw new ErrorDominio('SIN_CENTRAL', 'esta sesión no tiene acceso al servicio central');
+    const r = this.central.guardarHorario(d, this.actor.usuario);
+    if (!r.ok) throw new ErrorDominio('DATOS_INVALIDOS', r.error.mensaje);
+    return this.horariosAdmin(String(d.tienda), d.semana);
+  }
+  /** Asistencia por persona y día: horario, entrada y salida reales, retardos. Una checada que falta solo se marca: nunca es falta ni descuento solos. */
+  asistenciaAdmin(q: { desde?: string; hasta?: string; tienda?: string }) {
+    const ops = this.fuente(), ahora = this.reloj?.now() ?? new Date().toISOString(), hoy = fechaLocal(ahora);
+    const hasta = q.hasta && fechaAsistenciaValida(q.hasta) ? q.hasta : hoy;
+    const desde = q.desde && fechaAsistenciaValida(q.desde) ? q.desde : sumarDias(hasta, -6);
+    if (desde > hasta || (Date.parse(`${hasta}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 86_400_000 > 62) throw new ErrorDominio('DATOS_INVALIDOS', 'elija un periodo de hasta 62 días');
+    const personas = personalConCuenta(ops).map((p) => ({ id: p.id, nombre: p.nombre }));
+    let filas = reporteAsistencia(ops, { desde, hasta, personas, tiendas: this.tiendas(), ahora });
+    if (q.tienda) filas = filas.filter((f) => f.tienda === q.tienda);
+    return { desde, hasta, tolerancia_min: TOLERANCIA_MIN, filas };
   }
   /** Mensajes enviados a las cajas, con qué caja los recibió y qué cajera los leyó (y cuándo). */
   mensajesAdmin() {

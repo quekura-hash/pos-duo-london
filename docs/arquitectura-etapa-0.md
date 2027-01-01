@@ -886,3 +886,10 @@ La app de Windows (v0.2.0) abre ahora la **Caja conectada al central** (`dist/ca
 - Pesos y dólares siempre a la vista (💶 / 💵 junto a (MXN) y (USD)); sin botones de agregar o quitar dólares: al escribir dólares se fija el tipo de cambio de ese cobro (una sola vez) y al vaciar el renglón se quitan. Con dólares escritos y el tipo de cambio aún sin fijar no se puede cobrar.
 - **Enter** cobra cuando el botón COBRAR está encendido, solo desde los campos de pago (o sin campo enfocado); nunca desde el escáner ni desde un botón.
 - «Venta por» va junto al buscador de artículos (se acomoda en otra línea si la pantalla es angosta).
+
+## 73. Horarios y reloj checador (entrada y salida)
+- **Botón «Entrada / salida»** en la barra lateral de la caja (donde estaba la ventanita de Mensajes, que se quitó) y también en la pantalla de inicio de sesión: no pide sesión de caja. Se toca el nombre, se escribe la clave y el sistema registra lo que toque (entrada si no hay checada hoy o la última fue salida; salida si la última fue entrada). Un segundo toque en menos de un minuto no cuenta.
+- **Bitácora:** `asistencia.checada` (`persona_id`, `tipo`, `tienda`, `caja`, `metodo` = `clave`, luego `huella`) con la hora del sistema; `horario.guardado` (`tienda`, `semana` = lunes, `turnos` por persona y día 0-6 con `ini`/`fin`). Lo último guardado para esa tienda y semana manda; una semana sin horario propio usa el de la semana anterior más reciente.
+- **Administración › Personal › Horarios:** tabla por tienda y semana con entrada y salida por persona y día (vacío = descansa); se puede agregar a alguien de otra tienda (p. ej. supervisoras). **Asistencia:** horario contra entrada y salida reales, retardo con tolerancia de 10 min, salida anticipada, horas trabajadas.
+- **Regla:** una checada que falta (`sin_entrada`, `sin_salida`) solo se marca para revisarla; nunca se convierte sola en falta ni en descuento.
+- Lector de huella HID DigitalPersona 4500: pendiente; entrará por el mismo `checar` con `metodo: 'huella'`.

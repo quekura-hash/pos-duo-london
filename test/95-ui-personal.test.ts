@@ -33,7 +33,7 @@ describe('[navegador real] Personal: una sola lista de perfiles y sus pestañas'
     // Personal: cuatro pestañas y Perfiles por omisión
     await page.click('#nav button[data-vista="empleadas"]');
     await page.waitForSelector('#tabla-personal');
-    assert.deepEqual(await page.$$eval('[role="tab"]', (b) => b.map((x) => x.textContent)), ['Perfiles', 'Descuento y crédito', 'Nómina', 'Horarios']);
+    assert.deepEqual(await page.$$eval('[role="tab"]', (b) => b.map((x) => x.textContent)), ['Perfiles', 'Descuento y crédito', 'Nómina', 'Horarios', 'Asistencia']);
     const filas = async () => page.$$eval('#tabla-personal tbody tr[data-rol]', (r) => r.filter((x) => !(x as HTMLElement).hidden).map((x) => `${x.querySelector('td:nth-child(1) b')?.textContent}|${x.querySelector('td:nth-child(2)')?.textContent}`));
     assert.deepEqual((await filas()).sort(), ['Edgardo|Supervisor', 'Evelin|Supervisor', 'Lupe|Vendedora-Cajera', 'Mario|Almacenista']);
     await page.selectOption('#per-filtro', 'cajero');
@@ -53,7 +53,7 @@ describe('[navegador real] Personal: una sola lista de perfiles y sus pestañas'
     await page.click('#per-tab-nomina');
     await page.waitForSelector('#form-nomina');
     await page.click('#per-tab-horarios');
-    assert.match((await page.textContent('#personal-cuerpo'))!, /En desarrollo/);
+    await page.waitForSelector('#tabla-horario'); // Horarios ya es el editor semanal (antes decía «En desarrollo»)
     // Promociones ya no administra supervisores
     await page.click('#nav button[data-vista="promociones"]');
     await page.waitForSelector('#tabla-promos');

@@ -168,6 +168,7 @@ async function pintarEncabezado() {
   pintarTipoCambio();
   pintarLimiteEfectivo().catch(() => {});
   pintarMetas();
+  pintarChecador();
   const c = e.conexion;
   const sincro = !c.hub ? ['mal', 'Sin hub'] : c.pendientes > 0 ? ['pendiente', `${c.pendientes} por sincronizar`] : ['', 'Sincronizado'];
   h.innerHTML = `
@@ -3070,6 +3071,53 @@ function fechaMensaje(iso) {
   if (dia === new Date(hoy.getTime() - 86400e3).toISOString().slice(0, 10)) return `Ayer ${h}`;
   return `${dia.slice(8)}/${dia.slice(5, 7)}/${dia.slice(0, 4)} ${h}`;
 }
+// ── Reloj checador (caja): entrada y salida del personal con su alias y su clave, sin abrir sesión de caja ──
+const horaLocalChk = (iso) => new Date(iso).toLocaleTimeString('es-MX', { timeZone: 'America/Hermosillo', hour: 'numeric', minute: '2-digit', hour12: true });
+function pintarChecador() {
+  const el = $('#chk-barra');
+  if (!el) return;
+  if (S.sesion?.rol !== 'cajero') { el.innerHTML = ''; return; }
+  el.innerHTML = `<button type="button" class="btn chk-boton" id="btn-checador">${ico('clock')}<span>Entrada / salida</span></button>`;
+  $('#btn-checador').addEventListener('click', () => abrirChecador().catch((e) => aviso(e.message)));
+}
+async function abrirChecador(elegida) {
+  const j = await api('/api/asistencia/personas?pasivo=1');
+  const d = dialogo('dlg-checador');
+  d.setAttribute('aria-labelledby', 'chk-titulo');
+  const p = elegida ? j.personas.find((x) => x.id === elegida) : null;
+  const cara = (x) => x.foto ? `<img class="chk-foto" src="${esc(x.foto)}" alt="">` : `<span class="chk-foto chk-ini" aria-hidden="true">${esc([...x.alias][0] ?? '?')}</span>`;
+  d.innerHTML = p
+    ? `<h2 id="chk-titulo" style="margin-top:0">${ico('clock')} ${p.dentro ? 'Registrar salida' : 'Registrar entrada'}</h2>
+      <div class="chk-persona">${cara(p)}<div><b>${esc(p.alias)}</b><br><small>${p.dentro ? `Entró ${esc(horaLocalChk(p.desde))}` : 'Aún no ha checado hoy'}</small></div></div>
+      <form id="form-chk" autocomplete="off"><div class="campo"><label for="chk-clave">Su clave</label><input id="chk-clave" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>
+      <div id="msg-chk" class="mensaje" role="alert"></div>
+      <div class="filas"><button class="btn btn-primario" type="submit" id="chk-ok">${ico('check')}<span>${p.dentro ? 'Checar salida' : 'Checar entrada'}</span></button><button class="btn" type="button" id="chk-atras">Atrás</button></div></form>`
+    : `<h2 id="chk-titulo" style="margin-top:0">${ico('clock')} Entrada y salida</h2><p class="nota">Toque su nombre y escriba su clave.</p>
+      <div class="chk-gente" id="chk-gente">${j.personas.map((x) => `<button type="button" class="chk-persona-b${x.dentro ? ' dentro' : ''}" data-chk="${esc(x.id)}">${cara(x)}<b>${esc(x.alias)}</b><small>${x.dentro ? `Dentro desde ${esc(horaLocalChk(x.desde))}` : 'Fuera'}</small></button>`).join('') || '<p class="nota">No hay personal dado de alta para checar en esta tienda.</p>'}</div>
+      <div class="filas"><button class="btn" type="button" id="chk-cerrar">Cerrar</button></div>`;
+  if (!d.open) d.showModal();
+  $('#chk-cerrar')?.addEventListener('click', () => d.close());
+  for (const b of d.querySelectorAll('[data-chk]')) b.addEventListener('click', () => abrirChecador(b.dataset.chk).catch((e) => aviso(e.message)));
+  if (p) {
+    $('#chk-atras').addEventListener('click', () => abrirChecador().catch((e) => aviso(e.message)));
+    $('#chk-clave').focus();
+    $('#form-chk').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      $('#chk-ok').disabled = true;
+      try {
+        const r = await api('/api/asistencia/checar', { usuario: p.alias, clave: $('#chk-clave').value });
+        const mins = r.anterior ? Math.round((Date.parse(r.en) - Date.parse(r.anterior)) / 60000) : 0;
+        d.innerHTML = `<h2 id="chk-titulo" style="margin-top:0">${ico('check')} ${r.tipo === 'entrada' ? 'Entrada registrada' : 'Salida registrada'}</h2>
+          <p style="font-size:22px;margin:6px 0"><b>${esc(r.nombre)}</b> · ${esc(horaLocalChk(r.en))}</p>
+          ${r.turno ? `<p class="nota">Su horario de hoy: ${esc(r.turno.ini)} a ${esc(r.turno.fin)}</p>` : '<p class="nota">Hoy no tiene horario asignado.</p>'}
+          ${r.tipo === 'salida' && mins ? `<p class="nota">Estuvo ${Math.floor(mins / 60)} h ${mins % 60} min.</p>` : ''}
+          <div class="filas"><button class="btn btn-primario" type="button" id="chk-listo">Listo</button></div>`;
+        $('#chk-listo').addEventListener('click', () => d.close());
+        setTimeout(() => { if (d.open && $('#chk-listo')) d.close(); }, 6000);
+      } catch (e) { $('#chk-ok').disabled = false; $('#chk-clave').value = ''; const m = $('#msg-chk'); m.className = 'mensaje error'; m.textContent = e.message; $('#chk-clave').focus(); }
+    });
+  }
+}
 async function pintarMensajes() {
   const el = $('#msg-barra');
   if (!el) return;
@@ -4978,9 +5026,69 @@ async function vistaVip() {
 
 // ── Empleadas (Administración): porcentajes de descuento, límite de crédito, cuenta, abonos de nómina y reporte para la nómina ──
 // ── Personal: perfiles, descuento y crédito, nómina y horarios ──
-const TABS_PERSONAL = [['perfiles', 'Perfiles', 'user'], ['descuento', 'Descuento y crédito', 'tag'], ['nomina', 'Nómina', 'cash'], ['horarios', 'Horarios', 'clock']];
+const TABS_PERSONAL = [['perfiles', 'Perfiles', 'user'], ['descuento', 'Descuento y crédito', 'tag'], ['nomina', 'Nómina', 'cash'], ['horarios', 'Horarios', 'clock'], ['asistencia', 'Asistencia', 'check']];
+const DIAS_HORARIO = [['1', 'Lun'], ['2', 'Mar'], ['3', 'Mié'], ['4', 'Jue'], ['5', 'Vie'], ['6', 'Sáb'], ['0', 'Dom']];
+const fechaCortaHor = (f) => new Date(`${f}T12:00:00Z`).toLocaleDateString('es-MX', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+/** Horarios: un turno (entrada y salida) por persona y día, por tienda y semana. Sin turno = descansa. */
 async function vistaHorarios() {
-  cuerpoVista().innerHTML = `<section class="panel"><h2 style="margin-top:0">Horarios</h2><p class="nota">En desarrollo: aquí se organizarán los horarios y turnos del personal. Lo vamos a definir juntos.</p></section>`;
+  const tienda = S.horTienda ?? 'DUO';
+  const j = await api(`/api/admin/horarios?tienda=${tienda}${S.horSemana ? `&semana=${S.horSemana}` : ''}`);
+  S.horSemana = j.semana;
+  const extra = S.horExtra ?? [];
+  const personas = [...j.personas, ...j.otras.filter((o) => extra.includes(o.id)).map((o) => ({ id: o.id, alias: o.alias }))];
+  const celda = (id, d) => { const t = j.turnos[id]?.[d]; return `<td class="hor-celda"><input type="time" data-hor="${esc(id)}|${d}|ini" value="${t?.ini ?? ''}" aria-label="Entrada"><input type="time" data-hor="${esc(id)}|${d}|fin" value="${t?.fin ?? ''}" aria-label="Salida"></td>`; };
+  const libres = j.otras.filter((o) => !extra.includes(o.id));
+  cuerpoVista().innerHTML = `<section class="panel"><h2 style="margin-top:0">Horarios</h2>
+    <div class="filas" style="flex-wrap:wrap;gap:8px;align-items:center">${['DUO', 'LON'].map((t) => `<button class="btn${t === tienda ? ' btn-primario' : ''}" type="button" data-hor-tienda="${t}">${NOM_TIENDA_MSG[t]}</button>`).join('')}
+      <span style="flex:1"></span><button class="btn" type="button" id="hor-ant">← Semana anterior</button><b>Semana del ${esc(fechaCortaHor(j.semana))}</b><button class="btn" type="button" id="hor-sig">Semana siguiente →</button></div>
+    ${j.propio ? '' : `<p class="nota">${j.semana_origen ? `Esta semana todavía no tiene horario propio: se muestra el de la semana del ${esc(fechaCortaHor(j.semana_origen))}. Al guardar, queda como horario de esta semana.` : 'Todavía no hay horario guardado para esta tienda.'}</p>`}
+    <div class="tabla-cont"><table id="tabla-horario"><thead><tr><th>Persona</th>${DIAS_HORARIO.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead>
+      <tbody>${personas.map((p) => `<tr><td><b>${esc(p.alias)}</b></td>${DIAS_HORARIO.map(([d]) => celda(p.id, d)).join('')}</tr>`).join('') || '<tr><td colspan="8">No hay personal en esta tienda. Agréguelo en Personal → Perfiles.</td></tr>'}</tbody></table></div>
+    <p class="nota">Escriba la hora de entrada y de salida de cada día; déjelo vacío si descansa. Tolerancia de retardo: ${j.tolerancia_min} minutos.</p>
+    <div class="filas" style="flex-wrap:wrap;gap:8px;align-items:center">${libres.length ? `<select id="hor-otra" aria-label="Agregar persona"><option value="">Agregar persona…</option>${libres.map((o) => `<option value="${esc(o.id)}">${esc(o.alias)}${o.tienda ? ` (${esc(NOM_TIENDA_MSG[o.tienda] ?? o.tienda)})` : ''}</option>`).join('')}</select><button class="btn" type="button" id="hor-agregar">Agregar</button>` : ''}
+      <span style="flex:1"></span><button class="btn btn-primario" type="button" id="hor-guardar">${ico('check')}<span>Guardar horario</span></button></div>
+    <div id="hor-aviso" class="mensaje" role="status"></div></section>`;
+  for (const b of document.querySelectorAll('[data-hor-tienda]')) b.addEventListener('click', () => { S.horTienda = b.dataset.horTienda; S.horExtra = []; vistaHorarios(); });
+  $('#hor-ant').addEventListener('click', () => { S.horSemana = j.anterior; vistaHorarios(); });
+  $('#hor-sig').addEventListener('click', () => { S.horSemana = j.siguiente; vistaHorarios(); });
+  $('#hor-agregar')?.addEventListener('click', () => { const v = $('#hor-otra').value; if (v) { S.horExtra = [...extra, v]; vistaHorarios(); } });
+  $('#hor-guardar').addEventListener('click', async () => {
+    const turnos = {};
+    for (const inp of document.querySelectorAll('[data-hor]')) {
+      const [id, d, campo] = inp.dataset.hor.split('|');
+      ((turnos[id] ??= {})[d] ??= {})[campo] = inp.value;
+    }
+    for (const id of Object.keys(turnos)) for (const d of Object.keys(turnos[id])) {
+      const t = turnos[id][d];
+      if (!t.ini && !t.fin) delete turnos[id][d];
+      else if (!t.ini || !t.fin) return aviso('Cada turno lleva entrada y salida (o déjelos vacíos si descansa).');
+    }
+    try { await api('/api/admin/horarios', { tienda, semana: j.semana, turnos }); S.horExtra = []; await vistaHorarios(); const m = $('#hor-aviso'); m.className = 'mensaje ok'; m.textContent = 'Horario guardado.'; }
+    catch (e) { const m = $('#hor-aviso'); m.className = 'mensaje error'; m.textContent = e.message; }
+  });
+}
+const ESTADO_ASIST = { ok: ['A tiempo', 'ok'], retardo: ['Retardo', 'mal'], salida_anticipada: ['Salió antes', 'mal'], retardo_y_salida_anticipada: ['Retardo y salió antes', 'mal'], sin_entrada: ['Sin checada de entrada', 'mal'], sin_salida: ['Sin checada de salida', 'mal'], en_turno: ['En turno', ''], pendiente: ['Pendiente', ''], sin_turno: ['Checó sin horario', ''] };
+/** Asistencia: horario contra entrada y salida reales. Una checada que falta solo se marca para revisarla; nunca es falta ni descuento automático. */
+async function vistaAsistencia() {
+  const hoy = new Date(Date.now() - 7 * 3600e3).toISOString().slice(0, 10);
+  const desde0 = S.asDesde ?? new Date(Date.now() - 7 * 3600e3 - 6 * 86400e3).toISOString().slice(0, 10), hasta0 = S.asHasta ?? hoy;
+  cuerpoVista().innerHTML = `<section class="panel"><h2 style="margin-top:0">Asistencia</h2>
+    <form id="form-asist" class="filas" style="align-items:end;flex-wrap:wrap" autocomplete="off"><label>Desde <input type="date" id="as-desde" value="${desde0}"></label><label>Hasta <input type="date" id="as-hasta" value="${hasta0}"></label>
+      <label>Tienda <select id="as-tienda"><option value="">Todas</option><option value="DUO">DÚO</option><option value="LON">London</option></select></label>
+      <button class="btn btn-primario" type="submit">${ico('search')}<span>Consultar</span></button></form>
+    <div id="as-res"></div></section>`;
+  const consultar = async () => {
+    S.asDesde = $('#as-desde').value; S.asHasta = $('#as-hasta').value;
+    const t = $('#as-tienda').value;
+    const r = await api(`/api/admin/asistencia?desde=${S.asDesde}&hasta=${S.asHasta}${t ? `&tienda=${t}` : ''}`);
+    const hm = (iso) => iso ? horaLocalChk(iso) : '—';
+    $('#as-res').innerHTML = r.filas.length
+      ? `<div class="tabla-cont"><table id="tabla-asistencia"><thead><tr><th>Fecha</th><th>Persona</th><th>Tienda</th><th>Horario</th><th>Entrada</th><th>Salida</th><th class="num">Horas</th><th>Estado</th></tr></thead><tbody>${r.filas.map((f) => { const [txt, cls] = ESTADO_ASIST[f.estado] ?? [f.estado, '']; return `<tr><td>${esc(fechaCortaHor(f.fecha))}</td><td>${esc(f.nombre)}</td><td>${esc(NOM_TIENDA_MSG[f.tienda] ?? f.tienda ?? '')}</td><td>${f.turno ? `${esc(f.turno.ini)}–${esc(f.turno.fin)}` : '—'}</td><td>${hm(f.entrada)}</td><td>${hm(f.salida)}</td><td class="num">${f.minutos ? `${Math.floor(f.minutos / 60)}:${String(f.minutos % 60).padStart(2, '0')}` : '—'}</td><td class="${cls}">${esc(txt)}${f.retardo_min ? ` (${f.retardo_min} min tarde)` : ''}${f.salida_anticipada_min ? ` (${f.salida_anticipada_min} min antes)` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+        <p class="nota">Una checada que falta solo se marca para revisarla: no es falta ni descuento automático. Tolerancia de retardo: ${r.tolerancia_min} minutos.</p>`
+      : '<p class="nota">No hay horarios ni checadas en ese periodo.</p>';
+  };
+  $('#form-asist').addEventListener('submit', (ev) => { ev.preventDefault(); consultar().catch((e) => aviso(e.message)); });
+  await consultar();
 }
 async function vistaPersonal(tab) {
   // El asistente trabaja solo las cuentas de crédito de las empleadas (ver, abonar y ver movimientos) y la nómina.
@@ -4993,7 +5101,7 @@ async function vistaPersonal(tab) {
     <div class="filas" role="tablist" aria-label="Personal" style="margin-bottom:12px">${tabs.map(([id, rotulo, icono]) => `<button class="btn" type="button" role="tab" id="per-tab-${id}" data-tab="${id}" aria-selected="${id === tab}" style="${id === tab ? 'background:var(--acento);color:var(--acento-texto);border-color:var(--acento)' : ''}">${ico(icono)}<span>${rotulo}</span></button>`).join('')}</div>
     <div id="personal-cuerpo" role="tabpanel"></div>`;
   for (const b of $('#vista').querySelectorAll('[role="tab"]')) b.addEventListener('click', () => vistaPersonal(b.dataset.tab));
-  await ({ perfiles: vistaCajeros, descuento: vistaDescuentoCredito, nomina: vistaNomina, horarios: vistaHorarios })[tab]();
+  await ({ perfiles: vistaCajeros, descuento: vistaDescuentoCredito, nomina: vistaNomina, horarios: vistaHorarios, asistencia: vistaAsistencia })[tab]();
 }
 
 async function vistaDescuentoCredito() {
@@ -6099,6 +6207,7 @@ function pintarLogin() {
   $('#nav').innerHTML = '';
   quitarIsla();
   $('#tc-barra').innerHTML = '';
+  if ($('#chk-barra')) $('#chk-barra').innerHTML = '';
   $('#encabezado').innerHTML = admin
     ? `<div class="logos"><img class="logo" src="${logoDe('DUO')}" alt="DÚO New York"><img class="logo" src="${logoDe('LON')}" alt="London Love"></div><div class="titulo">Administración</div><div class="datos"></div>`
     : `<img class="logo" src="${logoDe(S.sesion.tienda)}" alt="Logo de la tienda" data-logo="${esc(S.sesion.tienda)}"><div class="titulo">Punto de venta · Caja ${S.sesion.caja}</div><div class="datos"></div>`;
@@ -6109,7 +6218,8 @@ function pintarLogin() {
       <div class="campo"><label for="lg-usuario">Usuario</label>${!admin && lista.length <= 15 ? `<select id="lg-usuario" style="width:100%;padding:10px;border:2px solid var(--borde);border-radius:10px;background:var(--superficie)">${lista.map((n) => `<option>${esc(n)}</option>`).join('')}</select>` : '<input id="lg-usuario" class="texto" autocomplete="username">'}</div>
       <div class="campo"><label for="lg-clave">${admin ? 'Contraseña' : 'Clave'}</label><input id="lg-clave" type="password" ${admin ? '' : 'inputmode="numeric"'} autocomplete="current-password" placeholder="${admin ? '' : '••••'}"></div>
       <div id="msg-login" class="mensaje" role="alert"></div>
-      <button class="btn btn-primario" type="submit" id="lg-entrar">${ico('check')}<span>Entrar</span></button></form></section>`;
+      <button class="btn btn-primario" type="submit" id="lg-entrar">${ico('check')}<span>Entrar</span></button></form>${admin ? '' : `<button class="btn chk-boton" type="button" id="btn-checador-login" style="width:100%;margin-top:12px">${ico('clock')}<span>Entrada / salida del personal</span></button>`}</section>`;
+  $('#btn-checador-login')?.addEventListener('click', () => abrirChecador().catch((e) => aviso(e.message)));
   $('#form-login').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     $('#lg-entrar').disabled = true;

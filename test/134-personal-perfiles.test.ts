@@ -57,7 +57,7 @@ describe('[navegador real] Personal › Perfiles rediseñado', { timeout: 300_00
     await sembrar(page);
     await ir(page);
     // — Las cuatro secciones, en dos columnas por dos filas, con la actual resaltada.
-    assert.deepEqual(await page.$$eval('[role="tab"] span', (b) => b.map((x) => x.textContent)), ['Perfiles', 'Descuento y crédito', 'Nómina', 'Horarios']);
+    assert.deepEqual(await page.$$eval('[role="tab"] span', (b) => b.map((x) => x.textContent)), ['Perfiles', 'Descuento y crédito', 'Nómina', 'Horarios', 'Asistencia']);
     const tabs = await page.$$eval('[role="tab"]', (b) => b.map((x) => { const r = x.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width) }; }));
     assert.ok(tabs[0]!.y === tabs[1]!.y && tabs[2]!.y === tabs[3]!.y && tabs[2]!.y > tabs[0]!.y && tabs[0]!.x === tabs[2]!.x, `2×2: ${JSON.stringify(tabs)}`);
     assert.equal(await page.getAttribute('#per-tab-perfiles', 'aria-selected'), 'true');
