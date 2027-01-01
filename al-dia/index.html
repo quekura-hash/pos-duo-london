@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Al día LonDuo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1b1e);--ink:light-dark(#0d2226,#eaf3f2);--sub:light-dark(#50666a,#a0b7b9);--line:light-dark(#d5dedf,#284045);
+--top:light-dark(#07484f,#06333a);--tag:light-dark(#eef3f3,#15292d);--ok:light-dark(#07727c,#56c3cb);--run:light-dark(#ffb81c,#ffb81c);--bad:light-dark(#c92a1e,#ff8275);--btn:light-dark(#07484f,#56c3cb);--btnk:light-dark(#fff,#06262b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--run);outline-offset:2px}
+.w{max-width:760px;margin:auto;padding:0 16px}
+.sub{color:var(--sub);font-size:14px}.bad{color:var(--bad);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#demo{background:var(--run);color:#1f1600;font-size:14px}#demo .w{display:flex;gap:10px;align-items:center;padding-block:6px}
+#demo select{margin-left:auto;min-height:40px;border:1px solid #1f160066;border-radius:6px;background:#fff;color:#1f1600;padding:0 8px;font-size:16px}
+header{background:var(--top);color:#fff;padding:18px 0 22px}
+header h1{font-size:36px;line-height:1.05;font-weight:750;font-stretch:80%}
+header .sub{color:#c3dcde}.bar{height:10px;border-radius:5px;background:#ffffff2e;display:flex;overflow:hidden;margin-top:14px}
+.bar i{background:#fff}.bar i+i{background:var(--run)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:15px}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .w{display:flex;padding:0 6px}nav button{flex:1;min-height:50px;border:0;background:none;color:var(--sub);font-weight:600;border-bottom:3px solid transparent}
+nav button[aria-current=page]{color:var(--ink);border-color:var(--btn)}
+main{padding:18px 0 90px}main h2{font-size:21px;font-weight:700;font-stretch:88%;margin:26px 0 10px}main h2:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:none}
+.chip[aria-pressed=true]{background:var(--btn);color:var(--btnk);border-color:var(--btn)}
+.tag{display:grid;grid-template-columns:44px minmax(0,1fr);background:var(--tag);margin-bottom:10px;padding:14px 14px 14px 0;clip-path:polygon(16px 0,100% 0,100% 100%,16px 100%,0 calc(100% - 16px),0 16px)}
+.hole{width:20px;height:20px;border-radius:50%;background:var(--bg);margin:2px auto 0;display:grid;place-items:center;color:#fff}
+.hole svg{width:14px;height:14px}.hecha .hole{background:var(--ok);color:var(--bg)}.proceso .hole{background:var(--run)}.tarde .hole,.nohecha .hole{background:var(--bad)}
+.tag h3{font-size:17px;font-weight:650;line-height:1.25}.hecha h3{font-weight:500}.tag .st{margin-top:6px;font-size:15px}.st b{font-variant-numeric:tabular-nums}
+.nota{margin-top:6px;padding-left:10px;border-left:1px solid var(--sub);font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.b{min-height:46px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:600;text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
+.b.p{background:var(--btn);color:var(--btnk);border-color:var(--btn)}.b.w100{width:100%}.b:disabled{opacity:.55}.b.r{color:var(--bad)}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.row>div:first-child{flex:1}.row strong{font-weight:620;display:block}
+.nada{padding:22px 0;color:var(--sub)}
+.sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 18px}
+.sem button,.sem span{height:44px;border:0;border-radius:6px;background:var(--tag);font-size:14px;display:grid;place-items:center;padding:0;color:var(--sub)}
+.sem .hecha{background:var(--ok);color:var(--bg)}.sem .proceso{background:var(--run);color:#1f1600}.sem .nohecha,.sem .tarde{background:none;border:2px solid var(--bad);color:var(--bad);font-weight:700}
+.sem .no{background:none}
+.per{display:grid;grid-template-columns:8em minmax(0,1fr) 2.5em;gap:10px;align-items:center;margin:8px 0}.per i{height:14px;background:var(--ok);border-radius:3px;display:block}.per b{text-align:right}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-width:560px;margin:auto auto 0;border-radius:16px 16px 0 0;max-height:92dvh;overflow:auto}
+@media(min-width:620px){dialog{margin:auto;border-radius:16px}}
+dialog::backdrop{background:#04181bb3}dialog form{padding:20px 16px 24px;display:grid;gap:16px}dialog h2{font-size:24px;line-height:1.15;font-weight:700;font-stretch:85%}
+label,fieldset{display:grid;gap:6px;font-weight:600;border:0;padding:0;margin:0}legend{padding:0;margin-bottom:6px}
+input:not([type=checkbox]),select,textarea{width:100%;min-height:48px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);padding:10px 12px;font-size:16px;font-weight:400}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--btn)}
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.dias .chip{padding:0;border-radius:8px}
+.foto{width:100%;max-height:60vh;object-fit:contain;border-radius:8px;background:var(--tag)}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:520px;margin:auto;background:var(--ink);color:var(--bg);padding:13px 16px;border-radius:8px;z-index:9}
+.cara{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--line);display:inline-grid;place-items:center;font-weight:700;flex:none}.tag .st{display:flex;gap:10px;align-items:center}.tag .cara{width:36px;height:36px}.row>.cara+div{flex:1}.per{grid-template-columns:32px 7em minmax(0,1fr) 2em!important}.per .cara{width:32px;height:32px}.mio{display:flex;gap:12px;align-items:center;margin-bottom:10px}.mio .cara{color:var(--ink)}
+[hidden]{display:none!important}
+</style>
+<div id="demo" hidden><div class="w"><span>Demo con datos de ejemplo. Ver como</span><select id="como" aria-label="Ver como"></select></div></div>
+<header><div class="w" id="top"><h1>Al día LonDuo</h1><p class="sub">Cargando…</p></div></header>
+<nav id="nav" hidden><div class="w"></div></nav>
+<main><div class="w" id="main"></div></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+// Datos de conexión. La llave "publishable" es pública por diseño (nunca va la service_role).
+const CONFIG = { url: 'https://zchgpakvhrdpabvsxpnn.supabase.co', key: 'sb_publishable_WM9ocZUyxqWSN9qugQ3B2A_8x2Yo8c5' };
+</script>
+<script>
+{
+const DEMO = !CONFIG.url, $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'], DL = ['D','L','M','M','J','V','S'];
+const dt = f => new Date(f + 'T12:00:00Z'), dow = f => dt(f).getUTCDay();
+const mas = (f, n) => { const d = dt(f); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) };
+const ffecha = f => dt(f).toLocaleDateString('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+const fcorta = f => dt(f).toLocaleDateString('es-MX', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+const enZona = (t, o) => new Date(t).toLocaleString('es-MX', { timeZone: D.zona, ...o });
+const hora = t => enZona(t, { hour: 'numeric', minute: '2-digit', hour12: true });
+const h12 = h => { const [a, b] = h.split(':'); return `${a % 12 || 12}:${b} ${a < 12 ? 'a.m.' : 'p.m.'}` };
+const diaDe = (t, z = D.zona) => new Date(t).toLocaleDateString('en-CA', { timeZone: z });
+const hhmm = (t, z = D.zona) => new Date(t).toLocaleTimeString('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit' });
+
+let D = null, clave = '', tab = 'hoy', filtro = 0, sem = 0, H = null, foto = null, demoDB = null, CARAS = {}, pedidas = false;
+
+// ---------- servidor ----------
+async function api(fn, args = {}) {
+  if (DEMO) return demo(fn, args);
+  let r;
+  try {
+    r = await fetch(`${CONFIG.url}/rest/v1/rpc/aldia_${fn}`, { method: 'POST',
+      headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_clave: clave, ...args }) });
+  } catch { throw Error('Sin conexión. Revisa tu internet e intenta otra vez.') }
+  const t = await r.text(), j = t ? JSON.parse(t) : null;
+  if (!r.ok) throw Error(j?.message || 'Algo falló. Intenta otra vez.');
+  return j;
+}
+
+// ---------- modo demo: imita las funciones de la base de datos ----------
+function sembrar() {
+  const z = 'America/Hermosillo', hoy = diaDe(Date.now(), z), T = (f, h, m) => new Date(`${f}T${String(h).padStart(2, 0)}:${String(m).padStart(2, 0)}:00-07:00`).toISOString();
+  const d = { zona: z, n: 1000, yo: 1, fotos: {}, tiendas: [{ id: 1, nombre: 'Tienda 1' }, { id: 2, nombre: 'Tienda 2' }],
+    personas: [[1, 'Dueño', null, 'dueno'], [2, 'Marisol', 1], [3, 'Beto', 1], [4, 'Karla', 2], [5, 'Chuy', 2], [6, 'Lupita', 2]]
+      .map(([id, nombre, tienda_id, rol = 'trabajador']) => ({ id, nombre, tienda_id, rol, activo: true, link: id < 6, visto_en: id > 1 ? new Date(Date.now() - id * 7e5).toISOString() : null })),
+    tareas: [], registros: [] };
+  const t = (id, titulo, tienda_id, asignada_a, hora_limite, o = {}) => d.tareas.push({ id, titulo, detalle: '', tienda_id, asignada_a, tipo: 'repite', dias: [0, 1, 2, 3, 4, 5, 6], desde: mas(hoy, -20), hasta: null, hora_limite, pide_foto: false, ...o });
+  t(1, 'Barrer y trapear la entrada', 1, null, '09:30:00'); t(2, 'Acomodar probadores', 1, 2, '11:00:00');
+  t(3, 'Foto del aparador', 1, 3, '10:00:00', { pide_foto: true }); t(4, 'Limpiar espejos', 2, 4, '10:00:00');
+  t(5, 'Resurtir tallas en piso', 2, null, '12:00:00', { detalle: 'Empezar por mezclilla y luego blusas.' });
+  t(6, 'Doblar mesas de playeras', 2, 5, '18:00:00'); t(7, 'Cambiar maniquíes', 2, 6, null, { dias: [1, 5] });
+  t(8, 'Cambiar foco del pasillo 3', 2, 5, null, { tipo: 'unica', desde: mas(hoy, -1) });
+  t(9, 'Poner letreros de descuento', 1, null, null, { tipo: 'unica', desde: hoy, detalle: 'Los letreros están en la bodega.' });
+  const reg = (tarea_id, fecha, p, h, m, nota = '') => d.registros.push({ id: d.n++, tarea_id, fecha, inicio_por: null, inicio_en: null, hecha_por: p, hecha_en: T(fecha, h, m), nota, foto: false });
+  const quien = { 1: [2, 3], 2: [2], 3: [3], 4: [4], 5: [4, 6, 5], 6: [5], 7: [6] };
+  for (let i = 1; i <= 20; i++) for (const k of d.tareas.slice(0, 7)) {
+    const f = mas(hoy, -i); if (!k.dias.includes(dow(f)) || (i * 7 + k.id * 5) % 9 === 0) continue;
+    const q = quien[k.id]; reg(k.id, f, q[i % q.length], 8 + (k.id % 4), (i * 13 + k.id * 7) % 60);
+  }
+  const ya = m => new Date(Date.now() - m * 6e4).toISOString(), a = (tarea_id, x) => d.registros.push({ id: d.n++, tarea_id, fecha: hoy, inicio_por: null, inicio_en: null, hecha_por: null, hecha_en: null, nota: '', foto: false, ...x });
+  a(1, { hecha_por: 2, hecha_en: ya(4) }); a(4, { hecha_por: 4, hecha_en: ya(3), nota: 'Ya casi no queda limpiavidrios.' }); a(5, { inicio_por: 6, inicio_en: ya(2) });
+  return d;
+}
+function demo(fn, a) {
+  const d = demoDB, yo = d.personas.find(p => p.id === d.yo), hoy = diaDe(Date.now(), d.zona), now = new Date().toISOString();
+  const t = d.tareas.find(x => x.id === a.p_tarea), f = t && (t.tipo === 'unica' ? t.desde : hoy), r = t && d.registros.find(x => x.tarea_id === t.id && x.fecha === f);
+  const J = x => JSON.parse(JSON.stringify(x));
+  switch (fn) {
+    case 'datos': { const mia = x => yo.rol === 'dueno' || (!x.hasta && x.desde <= hoy && x.tienda_id === yo.tienda_id && (!x.asignada_a || x.asignada_a === yo.id)), ts = d.tareas.filter(mia), ids = new Set(ts.map(x => x.id));
+      return J({ hoy, ahora: now, zona: d.zona, yo, tiendas: d.tiendas.filter(x => yo.rol === 'dueno' || x.id === yo.tienda_id), personas: d.personas, tareas: ts, registros: d.registros.filter(x => ids.has(x.tarea_id)) }) }
+    case 'iniciar': if (r) throw Error('Alguien más ya la empezó'); d.registros.push({ id: d.n++, tarea_id: t.id, fecha: f, inicio_por: yo.id, inicio_en: now, hecha_por: null, hecha_en: null, nota: '', foto: false }); return;
+    case 'cancelar': d.registros = d.registros.filter(x => x !== r); return;
+    case 'terminar': { if (r?.hecha_en) throw Error('Alguien más ya la marcó como hecha'); if (t.pide_foto && !a.p_foto) throw Error('Esta tarea necesita foto');
+      const x = r || { id: d.n++, tarea_id: t.id, fecha: f, inicio_por: null, inicio_en: null }; Object.assign(x, { hecha_por: yo.id, hecha_en: now, nota: (a.p_nota || '').trim(), foto: !!a.p_foto }); if (!r) d.registros.push(x); if (a.p_foto) d.fotos[x.id] = a.p_foto; return }
+    case 'caras': return {};
+    case 'foto': return d.fotos[a.p_registro];
+    case 'reabrir': d.registros = d.registros.filter(x => x.id !== a.p_registro); return;
+    case 'guardar_tarea': { const p = a.p, v = d.tareas.find(x => x.id === p.id); if (v) Object.assign(v, p); else d.tareas.push({ ...p, id: d.n++, hasta: null }); return }
+    case 'archivar_tarea': t.hasta = hoy; return;
+    case 'guardar_tienda': { const v = d.tiendas.find(x => x.id === a.p_id); if (v) v.nombre = a.p_nombre; else d.tiendas.push({ id: d.n++, nombre: a.p_nombre }); return }
+    case 'nuevo_link': d.personas.find(x => x.id === a.p_persona).link = true; return { id: a.p_persona, clave: 'ejemplo' };
+  }
+}
+
+// ---------- reglas ----------
+const per = id => D.personas.find(p => p.id === id)?.nombre || 'Alguien';
+const cara = id => { const p = D.personas.find(p => p.id === id), f = CARAS[id]; return f ? `<img class="cara" src="${esc(f)}" alt="">` : `<span class="cara" aria-hidden="true">${esc([...(p?.nombre || '?')][0])}</span>` };
+const tie = id => D.tiendas.find(t => t.id === id)?.nombre || '';
+const esDueno = () => D.yo.rol === 'dueno';
+function tocan(f, S = D) {          // tareas que tocan en la fecha f, con su estado
+  const hoy = D.hoy, out = [];
+  for (const t of S.tareas) {
+    const u = t.tipo === 'unica', r = S.registros.find(x => x.tarea_id === t.id && x.fecha === (u ? t.desde : f));
+    if (t.hasta && f >= t.hasta && !r) continue;
+    if (u) {
+      if (f === hoy ? (t.desde > hoy || t.hasta || (r?.hecha_en && diaDe(r.hecha_en) !== hoy)) : t.desde !== f) continue;
+    } else if (t.desde > f || !t.dias.includes(dow(f))) continue;
+    const vence = u ? t.desde : f, lim = t.hora_limite?.slice(0, 5);
+    const pas = x => vence < diaDe(x) || (vence === diaDe(x) && lim && hhmm(x) > lim);
+    const e = r?.hecha_en ? 'hecha' : r ? 'proceso' : f < hoy ? 'nohecha' : pas(D.ahora) ? 'tarde' : 'pend';
+    out.push({ t, r, e, fuera: r?.hecha_en ? pas(r.hecha_en) : e === 'proceso' && pas(D.ahora) });
+  }
+  const o = { tarde: 0, nohecha: 0, proceso: 1, pend: 2, hecha: 3 };
+  return out.sort((a, b) => o[a.e] - o[b.e] || (a.t.hora_limite || '99').localeCompare(b.t.hora_limite || '99'));
+}
+const cuando = t => t.tipo === 'unica' ? `Una sola vez, ${fcorta(t.desde)}` : t.dias.length === 7 ? 'Todos los días' : [...t.dias].sort((a, b) => (a || 7) - (b || 7)).map(d => DIAS[d].slice(0, 3)).join(', ');
+
+// ---------- piezas ----------
+const palomita = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M2.5 7.5 6 11l5.5-7.5"/></svg>';
+function estado({ t, r, e, fuera }) {
+  const dia = x => diaDe(x) !== D.hoy ? ` del ${fcorta(diaDe(x))}` : '';
+  if (e === 'hecha') return `<b>${hora(r.hecha_en)}</b>${dia(r.hecha_en)}, la hizo <b>${esc(per(r.hecha_por))}</b>${fuera ? ' <span class="bad">fuera de tiempo</span>' : ''}`;
+  if (e === 'proceso') return `<b>${esc(per(r.inicio_por))}</b> la está haciendo desde las <b>${hora(r.inicio_en)}</b>${dia(r.inicio_en)}${fuera ? ' <span class="bad">atrasada</span>' : ''}`;
+  const q = t.asignada_a ? `Le toca a <b>${esc(per(t.asignada_a))}</b>` : 'Cualquiera de la tienda';
+  if (e === 'nohecha') return `<span class="bad">No se hizo.</span> ${q}`;
+  const lim = t.hora_limite ? h12(t.hora_limite) : '';
+  if (e === 'tarde') return `<span class="bad">Atrasada, era ${t.desde < D.hoy && t.tipo === 'unica' ? 'del ' + fcorta(t.desde) + '.' : 'para las ' + lim}</span> ${q}`;
+  return q + (lim ? `, antes de las <b>${lim}</b>` : '');
+}
+function tarjeta(o, acciones = '') {
+  const { t, r, e } = o;
+  return `<article class="tag ${e}"><div class="hole">${e === 'hecha' ? palomita : ''}</div><div><h3>${esc(t.titulo)}</h3>
+  ${t.detalle && e !== 'hecha' ? `<p class="sub" style="white-space:pre-wrap">${esc(t.detalle)}</p>` : ''}<div class="st">${(x => x ? cara(x) : "")(r?.hecha_por || r?.inicio_por || t.asignada_a)}<span>${estado(o)}</span></div>
+  ${r?.nota ? `<p class="nota">${esc(r.nota)}</p>` : ''}${acciones ? `<div class="acts">${acciones}</div>` : ''}</div></article>`;
+}
+const B = (txt, a, c = '') => `<button type="button" class="b ${c}" data-a="${a}">${txt}</button>`;
+const nada = x => `<p class="nada">${x}</p>`;
+
+// ---------- pantallas ----------
+function pintar() {
+  const hs = tocan(D.hoy).filter(o => !filtro || o.t.tienda_id === filtro), n = e => hs.filter(o => o.e === e).length, pc = x => hs.length ? x / hs.length * 100 : 0;
+  const hechas = n('hecha'), tarde = n('tarde');
+  $('#top').innerHTML = `<div class="mio">${cara(D.yo.id)}<p class="sub">${esc(D.yo.nombre)}${D.yo.tienda_id ? ', ' + esc(tie(D.yo.tienda_id)) : ''}<br>${ffecha(D.hoy)}</p></div>
+    <h1>${hs.length ? hechas === hs.length ? 'Todo hecho por hoy' : `${hechas} de ${hs.length} tareas hechas` : 'Sin tareas para hoy'}</h1>
+    <div class="bar"><i style="width:${pc(hechas)}%"></i><i style="width:${pc(n('proceso'))}%"></i></div>
+    <div class="lg"><span>${n('proceso')} en proceso</span><span>${n('pend')} pendientes</span><span>${tarde} ${tarde === 1 ? 'atrasada' : 'atrasadas'}</span></div>`;
+  $('#nav').hidden = !esDueno();
+  if (!esDueno()) return trabajador(hs);
+  $('#nav .w').innerHTML = [['hoy', 'Hoy'], ['tareas', 'Tareas'], ['historial', 'Historial'], ['equipo', 'Equipo']].map(([k, v]) => `<button data-a="tab:${k}" ${tab === k ? 'aria-current="page"' : ''}>${v}</button>`).join('');
+  $('#main').innerHTML = ({ hoy: pHoy, tareas: pTareas, historial: pHistorial, equipo: pEquipo })[tab](hs);
+}
+function trabajador(hs) {
+  const g = (tit, es) => { const x = hs.filter(o => es.includes(o.e)); return x.length ? `<h2>${tit}</h2>` + x.map(o => {
+    const id = o.t.id, mia = o.r?.inicio_por === D.yo.id;
+    return tarjeta(o, o.e === 'hecha' ? (o.r.foto ? B('Ver foto', 'foto:' + o.r.id) : '') : o.e === 'proceso' ? B('Ya quedó', 'terminar:' + id, 'p') + (mia ? B('Cancelar', 'cancelar:' + id) : '') : B('Ya la hice', 'terminar:' + id, 'p') + B('Empezar', 'iniciar:' + id));
+  }).join('') : '' };
+  $('#main').innerHTML = g('En proceso', ['proceso']) + g('Por hacer', ['tarde', 'pend']) + g('Hechas', ['hecha']) || nada('No tienes tareas para hoy.');
+}
+const chipsT = () => D.tiendas.length > 1 ? `<div class="chips">${[{ id: 0, nombre: 'Todas' }, ...D.tiendas].map(t => `<button class="chip" data-a="filtro:${t.id}" aria-pressed="${filtro === t.id}">${esc(t.nombre)}</button>`).join('')}</div>` : '';
+const verT = () => D.tiendas.filter(t => !filtro || t.id === filtro);
+function pHoy(hs) {
+  return chipsT() + verT().map(s => { const x = hs.filter(o => o.t.tienda_id === s.id);
+    return `<h2>${esc(s.nombre)}</h2>` + (x.map(o => tarjeta(o, o.r ? (o.r.foto ? B('Ver foto', 'foto:' + o.r.id) : '') + B('Regresar a pendiente', 'reabrir:' + o.r.id) : '')).join('') || nada('Sin tareas para hoy.')) }).join('') + `<div class="acts">${B('Nueva tarea', 'nueva', 'p w100')}</div>`;
+}
+function pTareas() {
+  const v = D.tareas.filter(t => !t.hasta && (!filtro || t.tienda_id === filtro)), done = t => D.registros.find(r => r.tarea_id === t.id && r.hecha_en);
+  const fila = t => `<div class="row"><div><strong>${esc(t.titulo)}</strong><span class="sub">${esc(tie(t.tienda_id))}, ${t.asignada_a ? esc(per(t.asignada_a)) : 'cualquiera'}. ${cuando(t)}${t.hora_limite ? ', ' + h12(t.hora_limite) : ''}${t.pide_foto ? ', con foto' : ''}</span></div>`;
+  const sec = (tit, x, f) => `<h2>${tit}</h2>` + (x.map(f).join('') || nada('Ninguna por ahora.'));
+  const ed = t => fila(t) + B('Editar', 'editar:' + t.id) + '</div>';
+  return `<div class="acts" style="margin:0 0 18px">${B('Nueva tarea', 'nueva', 'p w100')}</div>` + chipsT() + sec('Se repiten', v.filter(t => t.tipo === 'repite'), ed)
+    + sec('De una sola vez', v.filter(t => t.tipo === 'unica' && !done(t)), ed)
+    + sec('Ocasionales ya hechas', v.filter(t => t.tipo === 'unica' && done(t)).sort((a, b) => b.id - a.id).slice(0, 20), t => fila(t) + B('Pedir otra vez', 'otra:' + t.id) + '</div>');
+}
+function pHistorial() {
+  if (!H) { cargarH(); return nada('Cargando historial…') }
+  const fs = H.fechas, mapa = new Map(), cuenta = {}; let si = 0, total = 0;
+  fs.forEach((f, i) => { if (f > D.hoy) return; for (const o of tocan(f, H)) {
+    if (filtro && o.t.tienda_id !== filtro) continue;
+    if (!mapa.has(o.t.id)) mapa.set(o.t.id, { t: o.t, c: [] }); mapa.get(o.t.id).c[i] = o;
+    if (f < D.hoy || o.e === 'hecha') { total++; if (o.e === 'hecha') { si++; cuenta[o.r.hecha_por] = (cuenta[o.r.hecha_por] || 0) + 1 } }
+  } });
+  const mx = Math.max(1, ...Object.values(cuenta)), L = { hecha: 'hecha', proceso: 'en proceso', pend: 'pendiente', tarde: 'atrasada', nohecha: 'no se hizo' };
+  return `<div class="row" style="border:0;padding-top:0">${B('Anterior', 'sem:-7')}<strong style="text-align:center">${fcorta(fs[0])} al ${fcorta(fs[6])}</strong><button class="b" data-a="sem:7" ${sem >= 0 ? 'disabled' : ''}>Siguiente</button></div>` + chipsT()
+    + `<h2>${total ? `Se hicieron ${si} de ${total}` : 'Sin tareas en estos días'}</h2>`
+    + Object.entries(cuenta).sort((a, b) => b[1] - a[1]).map(([p, c]) => `<div class="per">${cara(+p)}<span>${esc(per(+p))}</span><i style="width:${c / mx * 100}%"></i><b>${c}</b></div>`).join('')
+    + `<h2>Día por día</h2><p class="sub" style="margin-bottom:14px">Toca un día para ver quién y a qué hora.</p>` + [...mapa.values()].sort((a, b) => a.t.tienda_id - b.t.tienda_id || a.t.id - b.t.id).map(({ t, c }) => `<strong>${esc(t.titulo)}</strong> <span class="sub">${esc(tie(t.tienda_id))}</span><div class="sem">${fs.map((f, i) => c[i]
+      ? `<button class="${c[i].e}" data-a="dia:${t.id}|${f}" aria-label="${DIAS[dow(f)]}, ${L[c[i].e]}">${DL[dow(f)]}${+f.slice(8)}</button>` : '<span class="no">–</span>').join('')}</div>`).join('');
+}
+async function cargarH() {
+  const fin = mas(D.hoy, sem), fechas = Array.from({ length: 7 }, (_, i) => mas(fin, i - 6));
+  await hacer(async () => { const x = await api('datos', { p_desde: fechas[0], p_hasta: fin }); H = { ...x, fechas }; if (tab === 'historial') pintar() });
+}
+function pEquipo() {
+  const fila = p => `<div class="row">${cara(p.id)}<div><strong>${esc(p.nombre)}</strong><span class="sub">${p.visto_en ? 'Entró ' + enZona(p.visto_en, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : p.link ? 'Todavía no abre su link' : 'Sin link todavía'}</span></div>${B(p.link ? 'Link nuevo' : 'Crear link', 'link:' + p.id, p.link ? '' : 'p')}</div>`;
+  const act = D.personas.filter(p => p.activo), sin = act.filter(p => p.rol !== 'dueno' && !p.tienda_id);
+  return `<p class="sub">Nombres, fotos, tienda y altas o bajas vienen de LonDuo. Si desactivas a alguien allá, aquí pierde el acceso.</p>` + D.tiendas.map(s => `<h2>${esc(s.nombre)}</h2>${act.filter(p => p.tienda_id === s.id).map(fila).join('') || nada('Nadie activo en esta tienda.')}<div class="acts">${B('Cambiar nombre', 'tienda:' + s.id)}</div>`).join('')
+    + (sin.length ? `<h2>Sin tienda fija</h2><p class="sub">Solo ven las tareas que les asignes por nombre.</p>${sin.map(fila).join('')}` : '') + `<h2>Supervisores, ven todo</h2>${act.filter(p => p.rol === 'dueno').map(fila).join('')}`;
+}
+
+// ---------- hojas ----------
+const dlg = $('#dlg');
+let alEnviar = null;
+function hoja(html, fn) { dlg.innerHTML = `<form method="dialog">${html}</form>`; alEnviar = fn; if (!dlg.open) dlg.showModal() }
+const pie = (ok, c = 'p') => `<div class="acts" style="margin:0"><button class="b ${c}" style="flex:1">${ok}</button>${B('Cerrar', 'cerrar')}</div>`;
+const confirma = (tit, txt, ok, fn) => hoja(`<h2>${tit}</h2><p>${txt}</p>${pie(ok, 'r')}`, fn);
+dlg.addEventListener('submit', e => { e.preventDefault(); if (!alEnviar) return dlg.close();
+  const b = e.target.querySelector('button:not([type=button])'), d = new FormData(e.target); if (b) b.disabled = true;
+  hacer(async () => { const sigue = await alEnviar(d); await cargar(); if (!sigue) dlg.close() }).finally(() => { if (b) b.disabled = false }) });
+
+function fTarea(t) {
+  const n = !t, hayT = D.tiendas.length; if (!hayT) return aviso('No hay tiendas.');
+  t = t || { tipo: 'repite', dias: [0, 1, 2, 3, 4, 5, 6], desde: D.hoy, tienda_id: filtro || D.tiendas[0].id };
+  const ops = s => '<option value="">Cualquiera de la tienda</option>' + D.personas.filter(p => p.activo && (p.tienda_id === +s || (!p.tienda_id && +s))).map(p => `<option value="${p.id}" ${p.id === t.asignada_a ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
+  hoja(`<h2>${n ? 'Nueva tarea' : 'Editar tarea'}</h2>
+  <label>Qué hay que hacer<input id="f-tit" name="titulo" required maxlength="120" value="${esc(t.titulo)}"></label>
+  <label>Instrucciones (opcional)<textarea id="f-det" name="detalle" rows="2" maxlength="1000">${esc(t.detalle)}</textarea></label>
+  <label>Tienda<select id="f-tienda" name="tienda" ${n ? '' : 'disabled'}>${D.tiendas.map(s => `<option value="${s.id}" ${s.id === t.tienda_id ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}${n && hayT > 1 ? '<option value="0">Todas las tiendas</option>' : ''}</select></label>
+  <label>A quién le toca<select id="f-per" name="persona">${ops(t.tienda_id)}</select></label>
+  <label ${n ? '' : 'hidden'}>Cada cuándo<select id="f-tipo" name="tipo"><option value="repite">Se repite</option><option value="unica" ${t.tipo === 'unica' ? 'selected' : ''}>Una sola vez</option></select></label>
+  <fieldset id="f-dias" ${t.tipo === 'unica' ? 'hidden' : ''}><legend>Qué días</legend><div class="dias">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="chip" data-d="${d}" aria-label="${DIAS[d]}" aria-pressed="${t.dias.includes(d)}">${DL[d]}</button>`).join('')}</div></fieldset>
+  <label id="f-fecha" ${n && t.tipo === 'unica' ? '' : 'hidden'}>Qué día<input id="f-desde" type="date" name="desde" min="${D.hoy}" value="${t.desde}"></label>
+  <label>Hora límite (opcional)<input id="f-hora" type="time" name="hora" value="${t.hora_limite?.slice(0, 5) || ''}"></label>
+  <label class="ck"><input id="f-foto" type="checkbox" name="foto" ${t.pide_foto ? 'checked' : ''}>Pedir foto para marcarla como hecha</label>
+  ${pie('Guardar')}${n ? '' : B('Quitar esta tarea', 'archivar:' + t.id, 'r')}`, async d => {
+    const tipo = d.get('tipo'), dias = [...dlg.querySelectorAll('[data-d][aria-pressed=true]')].map(b => +b.dataset.d);
+    if (tipo === 'repite' && !dias.length) throw Error('Elige por lo menos un día.');
+    const s = n ? +d.get('tienda') : t.tienda_id, base = { titulo: d.get('titulo').trim(), detalle: d.get('detalle').trim(), tipo, dias: dias.length ? dias : [0, 1, 2, 3, 4, 5, 6], desde: !n ? t.desde : tipo === 'unica' ? d.get('desde') || D.hoy : D.hoy, hora_limite: d.get('hora') || null, pide_foto: !!d.get('foto') };
+    if (!base.titulo) throw Error('Escribe qué hay que hacer.');
+    for (const x of s ? [s] : D.tiendas.map(x => x.id)) await api('guardar_tarea', { p: { ...base, ...(n ? {} : { id: t.id }), tienda_id: x, asignada_a: s ? +d.get('persona') || null : null } });
+    aviso('Tarea guardada');
+  });
+  $('#f-tienda').onchange = e => { $('#f-per').innerHTML = ops(e.target.value); $('#f-per').disabled = e.target.value === '0' };
+  $('#f-tipo').onchange = e => { const u = e.target.value === 'unica'; $('#f-dias').hidden = u; $('#f-fecha').hidden = !u };
+}
+function fTerminar(t) {
+  foto = null;
+  hoja(`<h2>${esc(t.titulo)}</h2><label>Foto ${t.pide_foto ? '(obligatoria)' : '(opcional)'}<input id="f-img" type="file" accept="image/*" ${t.pide_foto ? 'capture="environment"' : ''}></label><img class="foto" id="f-ver" alt="Foto que vas a mandar" hidden>
+  <label>Nota (opcional)<textarea id="f-nota" name="nota" rows="2" maxlength="1000"></textarea></label>${pie('Marcar como hecha')}`, async d => {
+    if (t.pide_foto && !foto) throw Error('Esta tarea necesita foto.');
+    await api('terminar', { p_tarea: t.id, p_nota: d.get('nota'), p_foto: foto }); aviso('Quedó registrada');
+  });
+  $('#f-img').onchange = e => hacer(async () => { foto = null; $('#f-ver').hidden = true; const f = e.target.files[0]; if (!f) return; foto = await achicar(f); $('#f-ver').src = foto; $('#f-ver').hidden = false });
+}
+async function achicar(f) {
+  const u = URL.createObjectURL(f), i = new Image(); i.src = u;
+  try { await i.decode() } catch { throw Error('No se pudo leer esa foto. Prueba con otra.') }
+  let lado = 1100, q = .65, s;
+  do { const k = Math.min(1, lado / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, i.naturalWidth * k); c.height = Math.max(1, i.naturalHeight * k);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); s = c.toDataURL('image/jpeg', q); lado *= .8; q *= .9 } while (s.length > 350000);
+  URL.revokeObjectURL(u); return s;
+}
+function fLink(nombre, c, tel = '') {
+  const wa = /^\d{10}$/.test(tel) ? '52' + tel : '';
+  const link = DEMO ? 'https://tu-app.ejemplo/#k-link-de-' + nombre.toLowerCase().replace(/[^a-z]+/g, '-') : location.href.split('#')[0] + '#k-' + c, msg = `Hola ${nombre}, aquí vas a ver tus tareas de la tienda y a marcarlas cuando las termines. Este link es solo tuyo: ${link}`;
+  hoja(`<h2>Link de ${esc(nombre)}</h2><p>Mándaselo solo a esta persona: quien abra el link entra como ${esc(nombre)}. Guárdalo ahora, porque no se vuelve a mostrar.</p>${DEMO ? '<p class="sub">En la demo el link es de ejemplo.</p>' : ''}<input id="f-link" readonly aria-label="Link" value="${esc(link)}"><div class="acts" style="margin:0"><a class="b p" style="flex:1" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}">WhatsApp${wa ? ' al ' + esc(tel) : ''}</a>${B('Copiar', 'copiar')}${B('Cerrar', 'cerrar')}</div>`, null);
+}
+
+// ---------- acciones ----------
+const A = {
+  tab: k => { tab = k; if (k === 'historial') H = null; pintar(); scrollTo(0, 0) }, filtro: i => { filtro = +i; pintar() }, cerrar: () => dlg.close(),
+  sem: n => { sem = Math.min(0, sem + +n); H = null; pintar() },
+  nueva: () => fTarea(), editar: i => fTarea(D.tareas.find(t => t.id === +i)),
+  otra: i => hacer(async () => { const { titulo, detalle, tienda_id, asignada_a, dias, hora_limite, pide_foto } = D.tareas.find(t => t.id === +i); await api('guardar_tarea', { p: { titulo, detalle, tienda_id, asignada_a, dias, hora_limite, pide_foto, tipo: 'unica', desde: D.hoy } }); await cargar(); aviso('Pedida para hoy') }),
+  archivar: i => confirma('¿Quitar esta tarea?', 'Ya no les va a aparecer. Lo que ya se hizo se queda en el historial.', 'Quitar', () => api('archivar_tarea', { p_tarea: +i })),
+  iniciar: i => hacer(async () => { try { await api('iniciar', { p_tarea: +i }) } finally { await cargar() } }),
+  cancelar: i => hacer(async () => { await api('cancelar', { p_tarea: +i }); await cargar() }),
+  terminar: i => fTerminar(D.tareas.find(t => t.id === +i)),
+  reabrir: i => confirma('¿Regresarla a pendiente?', 'Se borra quién la hizo, la hora, la nota y la foto de este día.', 'Regresar a pendiente', async () => { await api('reabrir', { p_registro: +i }); H = null }),
+  foto: i => hacer(async () => { const j = await api('foto', { p_registro: +i }); hoja(j ? `<h2>Foto</h2><img class="foto" alt="Foto de la tarea terminada">${B('Cerrar', 'cerrar')}` : `<p>Esa foto ya no está guardada.</p>${B('Cerrar', 'cerrar')}`, null); if (j) dlg.querySelector('img').src = j }),
+  dia: x => { const [i, f] = x.split('|'), o = tocan(f, H).find(o => o.t.id === +i); hoja(`<h2>${ffecha(f)}</h2>${tarjeta(o, o.r?.foto ? B('Ver foto', 'foto:' + o.r.id) : '')}${B('Cerrar', 'cerrar')}`, null) },
+  tienda: i => hoja(`<h2>${+i ? 'Cambiar nombre' : 'Tienda'}</h2><label>Nombre de la tienda<input id="f-nomt" name="nombre" required maxlength="60" value="${esc(tie(+i))}"></label>${pie('Guardar')}`, async d => { const n = d.get('nombre').trim(); if (!n) throw Error('Escribe el nombre.'); await api('guardar_tienda', { p_id: +i || null, p_nombre: n }) }),
+  link: i => { const p = D.personas.find(p => p.id === +i), crear = async () => { const r = await api('nuevo_link', { p_persona: +i }); if (+i === D.yo.id && !DEMO) { clave = r.clave; guardarClave() } fLink(p.nombre, r.clave, r.telefono); return true };
+    if (p.link) confirma('¿Crear link nuevo?', `El link anterior de ${esc(p.nombre)} deja de servir en este momento.`, 'Crear link', crear); else hacer(async () => { await crear(); await cargar() }) },
+  copiar: () => { const i = $('#f-link'); i.select(); navigator.clipboard?.writeText(i.value).then(() => aviso('Copiado'), () => aviso('Mantén presionado el link para copiarlo')) },
+};
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-d]'); if (d) return d.setAttribute('aria-pressed', d.getAttribute('aria-pressed') !== 'true');
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const i = b.dataset.a.indexOf(':'); A[i < 0 ? b.dataset.a : b.dataset.a.slice(0, i)](b.dataset.a.slice(i + 1));
+});
+let tt; function aviso(x) { const t = $('#toast'); (dlg.open ? dlg : document.body).append(t); t.textContent = x; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3500) }
+dlg.addEventListener('close', () => document.body.append($('#toast')));
+let ocupado = false;
+async function hacer(fn) { ocupado = true; try { await fn() } catch (e) { if (e.message === 'LINK_INVALIDO') sinLink(); else aviso(e.message) } finally { ocupado = false } }
+async function cargar() { D = await api('datos'); document.title = 'Al día LonDuo'; if (tab === 'historial' && H) H = { ...H, personas: D.personas }; pintar();
+  if (!pedidas) { pedidas = true; api('caras').then(c => { CARAS = c || {}; if (D) pintar() }, () => pedidas = false) } }
+function sinLink() { if (dlg.open) dlg.close(); D = null; $('#nav').hidden = true; $('#top').innerHTML = '<h1>Al día LonDuo</h1>'; $('#main').innerHTML = nada('Este link no sirve o ya fue reemplazado. Pide uno nuevo a tu encargado.') }
+function guardarClave() { try { localStorage.setItem('aldia', clave) } catch {} history.replaceState(null, '', '#k-' + clave) }
+
+function iniciar(s) {
+  if (DEMO) {
+    demoDB = s.db || sembrar(); tab = s.tab || 'hoy'; $('#demo').hidden = false;
+    const c = $('#como'), op = () => c.innerHTML = demoDB.personas.filter(p => p.activo).map(p => `<option value="${p.id}" ${p.id === demoDB.yo ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
+    op(); c.onfocus = op; c.onchange = () => { demoDB.yo = +c.value; tab = 'hoy'; filtro = 0; hacer(cargar) };
+  } else {
+    const m = location.hash.match(/^#k-([0-9a-f]{48})$/); try { clave = m ? m[1] : localStorage.getItem('aldia') || '' } catch { clave = m ? m[1] : '' }
+    if (!clave) return sinLink(); guardarClave();
+  }
+  hacer(cargar);
+  const refresca = () => { if (!document.hidden && !dlg.open && !ocupado && D && tab !== 'historial') hacer(cargar) };
+  setInterval(refresca, 30000); document.addEventListener('visibilitychange', refresca);
+}
+iniciar({});
+}
+</script>
+</body>
+</html>
