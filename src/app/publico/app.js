@@ -167,7 +167,6 @@ async function pintarEncabezado() {
   S.estado = e;
   pintarTipoCambio();
   pintarLimiteEfectivo().catch(() => {});
-  pintarMensajes().catch(() => {});
   pintarMetas();
   const c = e.conexion;
   const sincro = !c.hub ? ['mal', 'Sin hub'] : c.pendientes > 0 ? ['pendiente', `${c.pendientes} por sincronizar`] : ['', 'Sincronizado'];
@@ -3061,7 +3060,7 @@ async function pintarLimiteEfectivo() {
   el.hidden = false;
   el.innerHTML = `<b data-limite="titulo">Esta caja ya llegó al límite de efectivo</b><span data-limite="accion">Cobrar en Caja ${r.cobrar_en}</span>`;
 }
-// ── Mensajes de Administración: la ventanita de la barra lateral de la caja y la pantalla de Administración ──
+// ── Mensajes de Administración: la pantalla de Administración y el historial en la caja. La ventanita de la barra lateral se quitó (su lugar quedó libre para el reloj checador); `pintarMensajes` solo dibuja si la página trae `#msg-barra`. ──
 const NOM_TIENDA_MSG = { DUO: 'DÚO', LON: 'London' };
 const destinoMensaje = (tiendas) => (tiendas.length > 1 ? 'Todas las tiendas' : `Solo ${NOM_TIENDA_MSG[tiendas[0]] ?? tiendas[0]}`);
 function fechaMensaje(iso) {

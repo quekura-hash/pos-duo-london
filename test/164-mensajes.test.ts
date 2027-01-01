@@ -43,7 +43,7 @@ test('MS1 mensajes: Administración elige tienda; cada caja anota que lo recibi�
   assert.ok(lon.every((x: any) => x.tienda === 'LON'));
 });
 
-test('MS2 mensajes: ventanita en la caja y pantalla de Administración', async (t) => {
+test('MS2 mensajes: la caja ya no lleva la ventanita y Administración los manda y ve quién los leyó', async (t) => {
   const browser = await chromium.launch({ executablePath: process.env.POS_CHROMIUM, args: ['--no-sandbox'] });
   const ctx = nuevoMundo(sqlite, politica());
   const adm = await appAdmin(ctx);
@@ -56,12 +56,9 @@ test('MS2 mensajes: ventanita en la caja y pantalla de Administración', async (
   const pc = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'es-MX' })).newPage();
   await pc.goto(caja.url);
   await pc.waitForSelector('#scan');
-  await pc.waitForSelector('#msg-badge');
-  assert.match(await pc.locator('#msg-barra').innerText(), /Liz y Margarita/);
-  await pc.click('#msg-ver-todos');
-  await pc.waitForSelector('#dlg-mensajes[open] .msg-nuevo');
-  await pc.click('#msgs-cerrar');
-  await pc.waitForFunction(() => !document.querySelector('#msg-badge'));
+  assert.equal(await pc.locator('#msg-barra').count(), 0, 'la ventanita de mensajes ya no está en la barra lateral de la caja');
+  assert.equal(await pc.locator('#msg-badge').count(), 0);
+  await api(caja.url, '/api/mensajes/leer', {}); // la lectura sigue disponible por la API (la nueva pantalla de mensajes la usará)
   for (let i = 0; i < 8; i++) ctx.m.pump();
   const pa = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'es-MX' })).newPage();
   await pa.goto(adm.url);
@@ -71,9 +68,9 @@ test('MS2 mensajes: ventanita en la caja y pantalla de Administración', async (
   assert.match(await pa.locator('.msg-env').first().innerText(), /leído por\s*Lupe/);
 });
 
-test('MS3 la caja de Windows y la de prueba (que traen su propia página) incluyen el lugar de los mensajes', async () => {
+test('MS3 la caja de Windows y la de prueba (que traen su propia página) ya no traen la ventanita de mensajes', async () => {
   const { readFileSync } = await import('node:fs');
-  for (const f of ['scripts/construir-caja.mjs', 'scripts/construir-prueba.mjs']) assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /id="msg-barra"/, f);
+  for (const f of ['scripts/construir-caja.mjs', 'scripts/construir-prueba.mjs']) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /id="msg-barra"/, f);
 });
 
 test('MS4 retirar: la caja ya no lo ve; Administración lo conserva marcado con quién y cuándo', async (t) => {
